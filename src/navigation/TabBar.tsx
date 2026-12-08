@@ -1,0 +1,99 @@
+import React from 'react';
+import { Pressable, View } from 'react-native';
+import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { C, glass } from '../theme';
+import { Icon, IconName } from '../components/Icon';
+import { T } from '../components/ui';
+import { useKeyboardVisible } from '../utils/useKeyboardVisible';
+
+const TAB_ICONS: Record<string, IconName> = { Home: 'home', Jobs: 'jobs', Chat: 'chat', Profile: 'profile' };
+
+/** Floating glass tab bar with the orange "post a job" button in the middle. */
+export function TabBar({ state, navigation }: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
+  const root = useNavigation();
+  const keyboardOpen = useKeyboardVisible();
+
+  const tab = (index: number) => {
+    const route = state.routes[index];
+    const focused = state.index === index;
+    return (
+      <Pressable
+        key={route.key}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: focused }}
+        onPress={() => {
+          const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!focused && !e.defaultPrevented) navigation.navigate(route.name);
+        }}
+        style={{
+          flex: 1,
+          minHeight: 50,
+          borderRadius: 22,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 3,
+          backgroundColor: focused ? 'rgba(10,77,140,0.10)' : 'transparent',
+          borderWidth: 1,
+          borderColor: focused ? C.border : 'transparent',
+        }}>
+        <Icon name={TAB_ICONS[route.name]} size={21} strokeWidth={1.9} color={focused ? C.blue : C.muted} />
+        <T w={700} size={10.5} color={focused ? C.blue : C.muted}>
+          {route.name}
+        </T>
+      </Pressable>
+    );
+  };
+
+  // Hide while typing so the bar doesn't ride up on top of the keyboard.
+  if (keyboardOpen) return null;
+
+  return (
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: 14 + insets.bottom }}>
+      <View
+        style={[
+          glass,
+          {
+            flexDirection: 'row',
+            alignItems: 'center',
+            padding: 6,
+            borderRadius: 28,
+            backgroundColor: 'rgba(250,252,255,0.98)',
+            borderColor: C.borderStrong,
+            boxShadow: '0 12px 32px rgba(14,27,42,0.14), inset 0 1px 0 rgba(255,255,255,0.95)',
+          },
+        ]}>
+        {tab(0)}
+        {tab(1)}
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Post a job"
+            onPress={() => root.navigate('PostTask')}
+            style={({ pressed }) => ({
+              width: 54,
+              height: 54,
+              marginTop: -26,
+              borderRadius: 20,
+              backgroundColor: C.orange,
+              borderWidth: 3,
+              borderColor: C.white,
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: `0 0 0 1px ${C.borderStrong}, 0 10px 22px rgba(245,138,31,0.45)`,
+              transform: [{ scale: pressed ? 0.93 : 1 }],
+            })}>
+            <Icon name="plus" size={24} strokeWidth={2.6} color={C.onOrange} />
+          </Pressable>
+        </View>
+        {tab(2)}
+        {tab(3)}
+      </View>
+    </View>
+  );
+}
+
+/** Space to leave at the bottom of tab screens so content clears the floating bar. */
+export const TAB_BAR_SPACE = 100;
