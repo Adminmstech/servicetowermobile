@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { C } from '../theme';
 import { Icon, IconName } from '../components/Icon';
@@ -125,6 +125,7 @@ export function ProfileScreen({ navigation }: TabProps<'Profile'>) {
     ]);
 
   const support = config.support;
+  const isAdmin = !!user.roles?.includes('admin');
   const rows: Row[] = [
     {
       icon: 'pin',
@@ -139,16 +140,13 @@ export function ProfileScreen({ navigation }: TabProps<'Profile'>) {
           { icon: 'send', label: 'My quotes', onPress: () => navigation.navigate('MyQuotes') },
         ] as Row[])
       : []),
-    ...(support?.email || support?.url
+    ...(isAdmin
       ? ([
-          {
-            icon: 'info',
-            label: 'Help & support',
-            sub: support.email,
-            onPress: () => Linking.openURL(support.url ?? `mailto:${support.email}`).catch(() => {}),
-          },
+          { icon: 'check', label: 'Admin · Verifications', sub: 'ID checks, licences and ABNs to review', onPress: () => navigation.navigate('AdminVerifications') },
+          { icon: 'phone', label: 'Admin · Support contact', sub: support?.phone ?? 'Set the number users can call', onPress: () => navigation.navigate('AdminSupport') },
         ] as Row[])
       : []),
+    { icon: 'info', label: 'Help & support', sub: support?.phone ?? support?.email ?? undefined, onPress: () => navigation.navigate('HelpSupport') },
     { icon: 'logout', label: 'Log out', onPress: logout },
     { icon: 'close', label: 'Delete account', onPress: confirmDelete, danger: true },
   ];

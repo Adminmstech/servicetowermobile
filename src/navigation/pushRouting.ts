@@ -26,5 +26,12 @@ export function routePush(data: PushData, attempt = 0) {
     navigationRef.navigate('Quotes', { taskId });
   } else if (/^(offer_accepted|offer_not_selected|task_|review_)/.test(type) && taskId) {
     navigationRef.navigate('JobDetail', { taskId });
+  } else if (type === 'verification_submitted') {
+    // Admins: straight to that tradie's documents.
+    const taskerId = str(data.taskerId);
+    if (taskerId) navigationRef.navigate('AdminReview', { userId: taskerId });
+    else navigationRef.navigate('AdminVerifications');
+  } else if (/^verification_(approved|rejected)$/.test(type)) {
+    navigationRef.navigate('TaskerProfile');
   }
 }

@@ -36,7 +36,7 @@ export type User = {
   phone?: string | null;
   about?: string | null;
   avatar?: { small?: string; large?: string } | string | null;
-  roles?: Role[];
+  roles?: (Role | 'admin')[];
   activeRole: Role;
   homePlace?: Place | null;
 };
@@ -101,7 +101,7 @@ export type AppConfig = {
   country?: string;
   currency?: string;
   fees?: { customerBps?: number; taskerBps?: number };
-  support?: { email?: string | null; phone?: string | null; url?: string | null };
+  support?: { email?: string | null; phone?: string | null; hours?: string | null; url?: string | null };
   update?: { required?: boolean; recommended?: boolean; minVersion?: string; latestVersion?: string; storeUrl?: string | null; message?: string };
   maintenance?: { enabled?: boolean; message?: string | null } | null;
   features?: Features;
@@ -373,3 +373,46 @@ export type PublicTasker = {
   gstRegistered?: boolean;
   memberSince?: string;
 };
+
+/** Admin: verification queues (GET /admin/verifications/{identity,licences,abn}). */
+export type PendingIdentity = { userId: string; name: string | null; email?: string | null; phone?: string | null; documentType: string; submittedAt: string };
+export type PendingLicence = {
+  licenceId: string;
+  userId: string;
+  name: string | null;
+  type: string;
+  issuer?: string;
+  region?: string | null;
+  categories?: string[];
+  expiresAt?: string;
+  submittedAt: string;
+};
+export type PendingAbn = { userId: string; name: string | null; abn: string; businessName?: string | null; gstRegistered?: boolean; abrLookupUrl: string; submittedAt: string };
+
+/** Admin: GET /admin/verifications/taskers/:userId. Document links last 5 minutes. */
+export type AdminVerificationFile = {
+  user: { id: string; firstName: string | null; lastName: string | null; email: string | null; phone: string | null; status: string; createdAt: string };
+  profile: TaskerProfile;
+  identity: {
+    status: string;
+    documentType: string | null;
+    submittedAt: string | null;
+    rejectionReason: string | null;
+    documents: { front: string | null; back: string | null; selfie: string | null };
+  };
+  licences: {
+    id: string;
+    type: string;
+    issuer?: string;
+    region?: string | null;
+    number?: string | null;
+    expiresAt?: string;
+    status: string;
+    rejectionReason?: string | null;
+    documentUrl: string | null;
+  }[];
+  abrLookupUrl: string | null;
+  documentLinksExpireInSec?: number;
+};
+
+export type SupportContact = { phone: string | null; email: string | null; hours: string | null };

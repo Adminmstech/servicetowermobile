@@ -37,6 +37,14 @@ export type RootStackParamList = {
   TradieProfile: { userId: string; name?: string };
   /** Customer rates the booked tradie after the job is done. */
   RateJob: { taskId: string; name?: string };
+  /** Contact the TradeMate team. */
+  HelpSupport: undefined;
+  /** Admin: ID, licence and ABN checks waiting for review. */
+  AdminVerifications: undefined;
+  /** Admin: one tradie's documents, approve or reject. */
+  AdminReview: { userId: string; name?: string };
+  /** Admin: the support phone/email shown in Help & support. */
+  AdminSupport: undefined;
 };
 
 export type RootProps<K extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, K>;

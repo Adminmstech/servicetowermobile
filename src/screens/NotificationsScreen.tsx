@@ -20,6 +20,8 @@ function iconFor(type: string): IconName {
   if (type.startsWith('task_')) return 'jobs';
   if (type.startsWith('message')) return 'chat';
   if (type.startsWith('review')) return 'star';
+  if (type === 'task_posted') return 'plus';
+  if (type.startsWith('verification')) return 'check';
   return 'bell';
 }
 

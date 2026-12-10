@@ -14,6 +14,10 @@ import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { ChatThreadScreen } from '../screens/ChatThreadScreen';
 import { TradieProfileScreen } from '../screens/TradieProfileScreen';
 import { RateJobScreen } from '../screens/RateJobScreen';
+import { HelpSupportScreen } from '../screens/HelpSupportScreen';
+import { AdminVerificationsScreen } from '../screens/AdminVerificationsScreen';
+import { AdminReviewScreen } from '../screens/AdminReviewScreen';
+import { AdminSupportScreen } from '../screens/AdminSupportScreen';
 import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { TaskerFeedScreen } from '../screens/TaskerFeedScreen';
@@ -83,6 +87,10 @@ export function RootNavigator() {
             <Stack.Screen name="ChatThread" component={ChatThreadScreen} />
             <Stack.Screen name="TradieProfile" component={TradieProfileScreen} />
             <Stack.Screen name="RateJob" component={RateJobScreen} />
+            <Stack.Screen name="HelpSupport" component={HelpSupportScreen} />
+            <Stack.Screen name="AdminVerifications" component={AdminVerificationsScreen} />
+            <Stack.Screen name="AdminReview" component={AdminReviewScreen} />
+            <Stack.Screen name="AdminSupport" component={AdminSupportScreen} />
           </>
         )}
       </Stack.Navigator>

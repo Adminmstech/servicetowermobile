@@ -17,8 +17,13 @@ import type {
   Home,
   OfferDetail,
   MyOffer,
+  AdminVerificationFile,
+  PendingAbn,
+  PendingIdentity,
+  PendingLicence,
   Place,
   PublicTasker,
+  SupportContact,
   Review,
   Role,
   SendCodeResponse,
@@ -154,6 +159,22 @@ export const notificationsApi = {
 };
 
 /* ---------- Chat ---------- */
+
+/** Admin only (the API checks the role). */
+export const adminApi = {
+  pendingIdentity: (cursor?: string | null) => api.get<PendingIdentity[]>('/admin/verifications/identity', { cursor, limit: 30 }),
+  pendingLicences: (cursor?: string | null) => api.get<PendingLicence[]>('/admin/verifications/licences', { cursor, limit: 30 }),
+  pendingAbn: (cursor?: string | null) => api.get<PendingAbn[]>('/admin/verifications/abn', { cursor, limit: 30 }),
+  verificationFile: (userId: string) => api.get<AdminVerificationFile>(`/admin/verifications/taskers/${userId}`),
+  reviewIdentity: (userId: string, decision: 'approve' | 'reject', reason?: string) =>
+    api.post<AdminVerificationFile>(`/admin/verifications/identity/${userId}`, { decision, reason: reason || undefined }),
+  reviewLicence: (licenceId: string, decision: 'approve' | 'reject', reason?: string) =>
+    api.post<AdminVerificationFile>(`/admin/verifications/licences/${licenceId}`, { decision, reason: reason || undefined }),
+  reviewAbn: (userId: string, decision: 'approve' | 'reject', reason?: string) =>
+    api.post<AdminVerificationFile>(`/admin/verifications/abn/${userId}`, { decision, reason: reason || undefined }),
+  settings: () => api.get<{ support?: SupportContact }>('/admin/app-config'),
+  setSupport: (support: Partial<SupportContact>) => api.patch<{ support?: SupportContact }>('/admin/app-config', { support }),
+};
 
 /** Public tradie profiles (anyone signed in). */
 export const taskersApi = {
