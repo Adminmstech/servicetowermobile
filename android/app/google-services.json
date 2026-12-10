@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "249203723027",
+    "project_id": "servicetower-a3b4f",
+    "storage_bucket": "servicetower-a3b4f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:249203723027:android:35ab07887146e6df12e8e6",
+        "android_client_info": {
+          "package_name": "com.mstechnologies.servicetower"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBiyXAGK2vAZ8K8gU-BmfAEs2iOIQLQq4w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

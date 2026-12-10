@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Image,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -14,6 +15,7 @@ import Svg, { Circle, Defs, Path, RadialGradient, Rect, Stop } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, Weight, blueShadow, glass, orangeShadow } from '../theme';
 import { Icon, IconName } from './Icon';
+import { imageUri } from '../utils/image';
 
 /* ---------- Text ---------- */
 
@@ -469,6 +471,7 @@ export function Field({
 
 export function Avatar({
   initials,
+  image,
   size = 44,
   radius,
   bg = C.blue,
@@ -478,6 +481,8 @@ export function Avatar({
   ring = true,
 }: {
   initials: string;
+  /** API avatar (`{ small, large }` or a URL); initials show when there's none. */
+  image?: unknown;
   size?: number;
   radius?: number;
   bg?: string;
@@ -488,6 +493,7 @@ export function Avatar({
   ring?: boolean;
 }) {
   const badge = Math.round(size * 0.38);
+  const uri = imageUri(image, size > 64 ? 'large' : 'small');
   return (
     <View
       style={[
@@ -501,9 +507,13 @@ export function Avatar({
         },
         ring && { borderWidth: 2, borderColor: C.white, boxShadow: `0 0 0 1px ${C.border}, 0 6px 14px rgba(10,77,140,0.18)` },
       ]}>
-      <T w={800} size={Math.round(size * 0.33)} color={color}>
-        {initials}
-      </T>
+      {uri ? (
+        <Image source={{ uri }} accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%', borderRadius: radius ?? size / 2 }} />
+      ) : (
+        <T w={800} size={Math.round(size * 0.33)} color={color}>
+          {initials}
+        </T>
+      )}
       {verified && (
         <View style={{ position: 'absolute', right: -5, bottom: -5 }} accessibilityLabel="Verified">
           <Svg width={badge} height={badge} viewBox="0 0 24 24">

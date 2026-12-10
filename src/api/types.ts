@@ -2,9 +2,8 @@
  * Response models.
  *
  * Request bodies are generated from Swagger (src/api/generated/schema.ts, `npm run gen:api`).
- * The Swagger file does not describe response bodies, so these are written from the API brief;
- * fields the brief doesn't name are optional and screens treat them defensively.
- * Tighten them once the backend publishes response schemas.
+ * Swagger does not describe response bodies, so these are written from the API brief and checked
+ * against real staging responses (Dec 2026). Fields that are sometimes absent are optional.
  */
 import type { components } from './generated/schema';
 
@@ -55,132 +54,322 @@ export type Category = {
   id: string;
   name: string;
   slug?: string;
+  description?: string;
+  /** plumbing, electrical, handyman, carpentry, painting, cleaning, gardening, removals, assembly, tiling,
+   *  roofing, fencing, air_conditioning, locksmith, pest_control, plastering */
   icon?: string | null;
+  parentId?: string | null;
+  keywords?: string[];
   suggestedTitles?: string[];
+  sortOrder?: number;
   licenceRequired?: boolean;
   licenceLabel?: string | null;
 };
 
-export type AppConfig = {
-  update?: { required?: boolean; recommended?: boolean; storeUrl?: string; latestVersion?: string; message?: string };
-  maintenance?: { enabled?: boolean; active?: boolean; message?: string } | null;
-  features?: Record<string, boolean>;
-  limits?: Record<string, number>;
-  categories?: Category[];
-  fees?: Record<string, unknown>;
-  support?: { email?: string; phone?: string; url?: string };
-  [k: string]: unknown;
+export type CategoryRef = Pick<Category, 'id' | 'name' | 'slug' | 'icon'>;
+
+export type CityLocation = {
+  id: string;
+  name: string;
+  slug?: string;
+  region: string;
+  country?: string;
+  center: { lat: number; lng: number };
+  radiusKm?: number;
+  timezone?: string;
 };
 
-export type ProgressStep = { title: string; subtitle?: string; done: boolean };
+export type Features = {
+  /** In-app notification list (bell). */
+  notifications?: boolean;
+  /** Chat per quote. */
+  chat?: boolean;
+  /** Tradie "Mark job as done" → customer confirms. */
+  completionRequests?: boolean;
+  emailLogin?: boolean;
+  phoneLogin?: boolean;
+  googleLogin?: boolean;
+  appleLogin?: boolean;
+  uploads?: boolean;
+  payments?: boolean;
+  push?: boolean;
+  [k: string]: boolean | undefined;
+};
+
+export type AppConfig = {
+  brand?: string;
+  country?: string;
+  currency?: string;
+  fees?: { customerBps?: number; taskerBps?: number };
+  support?: { email?: string | null; phone?: string | null; url?: string | null };
+  update?: { required?: boolean; recommended?: boolean; minVersion?: string; latestVersion?: string; storeUrl?: string | null; message?: string };
+  maintenance?: { enabled?: boolean; message?: string | null } | null;
+  features?: Features;
+  limits?: { taskPhotos?: number; portfolioImages?: number; licences?: number; skills?: number; messageLength?: number; taskDescriptionLength?: number };
+  categories?: Category[];
+  locations?: CityLocation[];
+};
+
+export type ProgressStep = { key?: 'posted' | 'quotes' | 'booked' | 'job_day' | string; title: string; at?: string | null; subtitle?: string | null; done: boolean };
 export type Progress = { current: number; total: number; steps?: ProgressStep[] };
 
 export type Badge = { label: string; highlight?: boolean };
 
 export type PersonSummary = {
-  id?: string;
+  userId?: string;
   displayName: string;
+  firstName?: string;
   initials?: string;
   avatar?: { small?: string; large?: string } | string | null;
+  /** Only present for the other party once a job is booked. */
+  phone?: string | null;
 };
 
-export type TaskSummary = {
-  id: string;
-  title: string;
-  status?: string;
-  category?: Category | { id: string; name: string; icon?: string | null };
-  categoryId?: string;
-  schedule?: { label?: string; dateMode?: DateMode; date?: string | null; timeOfDay?: TimeOfDay | null };
-  place?: Partial<Place>;
-  suburb?: string;
-  distanceKm?: number;
-  budget?: Money;
-  badge?: Badge;
-  progress?: Progress;
-  offersCount?: number;
-  live?: boolean;
-  summary?: string;
-  subtitle?: string;
-  booking?: {
-    offerId?: string;
-    freeCancellationUntil?: string;
-    slot?: Slot;
-    tasker?: PersonSummary;
-    total?: Money;
-  } | null;
-  poster?: PersonSummary;
-  myOffer?: { id: string; status?: string; total?: Money } | null;
-  createdAt?: string;
-  [k: string]: unknown;
-};
-
-export type Task = TaskSummary & {
-  description?: string;
-  photos?: { id: string; url?: string; thumbUrl?: string }[];
-  streetAddress?: string | null;
-  canCancel?: boolean;
-  canComplete?: boolean;
-  isMine?: boolean;
-};
+export type Schedule = { dateMode?: DateMode; date?: string | null; timeOfDay?: TimeOfDay | null; label?: string };
 
 export type Slot = { date?: string; time?: string; label?: string; dayLabel?: string; timeLabel?: string };
 
-export type TaskerSummary = PersonSummary & {
-  ratingAvg?: number | null;
-  ratingCount?: number;
-  completedTasks?: number;
-  yearsExperience?: number | null;
-  badge?: Badge | null;
-  headline?: string | null;
+export type Booking = {
+  offerId?: string;
+  tasker?: PersonSummary;
+  price?: Money;
+  gst?: Money;
+  slot?: Slot;
+  startsAt?: string;
+  bookedAt?: string;
+  freeCancellationUntil?: string;
 };
 
-export type OfferSummary = {
+export type TaskStatus = 'open' | 'assigned' | 'completed' | 'cancelled' | string;
+
+/** A job as it appears in lists (/home activeJob, /tasks/mine, /tasks feed). */
+export type TaskSummary = {
   id: string;
-  status?: string;
-  isBestMatch?: boolean;
-  tasker: TaskerSummary;
-  total: Money;
-  slot?: Slot;
-  task?: Pick<TaskSummary, 'id' | 'title'> & Partial<TaskSummary>;
+  title: string;
+  status?: TaskStatus;
+  category?: CategoryRef;
+  schedule?: Schedule;
+  /** Before booking a tradie only gets the suburb label (no street, no coordinates). */
+  place?: Partial<Place>;
+  budget?: Money;
+  badge?: Badge;
+  offersCount?: number;
+  poster?: PersonSummary;
+  booking?: Booking | null;
+  progress?: Progress;
+  distanceKm?: number | null;
+  myOffer?: { id: string; status?: string; total?: Money } | null;
+  photo?: ImageSet | null;
   createdAt?: string;
 };
 
+export type ViewerRole = 'poster' | 'tasker' | 'booked_tasker' | string;
+
+/** GET /tasks/:id */
+export type Task = TaskSummary & {
+  description?: string;
+  photos?: ImageSet[];
+  timezone?: string;
+  streetAddress?: string | null;
+  viewerRole?: ViewerRole;
+  canQuote?: boolean;
+  /** Tradie asked the customer to confirm the job is done. Hidden from non-booked tradies. */
+  completion?: {
+    requestedAt: string | null;
+    autoCompleteAt: string | null;
+    declinedAt: string | null;
+    declineReason: string | null;
+    auto?: boolean;
+  };
+  canRequestCompletion?: boolean;
+  canComplete?: boolean;
+  canDeclineCompletion?: boolean;
+  /** Customer: rate the tradie (job completed, not yet reviewed). */
+  canReview?: boolean;
+  review?: Review | null;
+  completedAt?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  updatedAt?: string;
+};
+
+export type TaskerSummary = PersonSummary & {
+  headline?: string | null;
+  badge?: { type?: string; label: string } | null;
+  licensedForThisJob?: boolean;
+  abnVerified?: boolean;
+  yearsExperience?: number | null;
+  ratingAvg?: number | null;
+  ratingCount?: number;
+  completedTasks?: number;
+  completionRate?: number;
+};
+
+export type OfferStatus = 'pending' | 'accepted' | 'withdrawn' | 'declined' | 'expired' | string;
+
+export type OfferSummary = {
+  id: string;
+  status?: OfferStatus;
+  isBestMatch?: boolean;
+  tasker: TaskerSummary;
+  total: Money;
+  gstIncluded?: boolean;
+  slot?: Slot;
+  createdAt?: string;
+};
+
+/** GET /offers/:id (also returned by create / update / withdraw). */
 export type OfferDetail = OfferSummary & {
   items: { label: string; amount: Money }[];
+  gst?: Money;
   gstLabel?: string | null;
   message?: string | null;
-  policy?: { note?: string; freeCancellationUntil?: string };
+  task?: { id: string; title: string; status?: TaskStatus; category?: CategoryRef; schedule?: Schedule; budget?: Money; placeLabel?: string };
+  policy?: { freeCancellationHours?: number; note?: string };
   canAccept?: boolean;
+  canEdit?: boolean;
+  acceptedAt?: string | null;
+  updatedAt?: string;
+};
+
+/** GET /tasker/offers row. */
+export type MyOffer = {
+  id: string;
+  status?: OfferStatus;
+  total: Money;
+  slot?: Slot;
+  task?: { id: string; title: string; status?: TaskStatus; category?: CategoryRef; schedule?: Schedule; placeLabel?: string; poster?: PersonSummary };
+  createdAt?: string;
 };
 
 export type TaskOffers = {
-  task: TaskSummary;
+  task: { id: string; title: string; status?: TaskStatus; live?: boolean; summary?: string; budget?: Money; offersCount?: number };
+  sort?: string;
   offers: OfferSummary[];
 };
 
 export type AcceptResponse = {
-  job: TaskSummary;
-  confirmationSentTo?: string;
-  calendar?: { title: string; startsAt: string; endsAt: string; location?: string };
+  booked?: boolean;
+  job: Task;
+  offerId?: string;
+  confirmationSentTo?: string | null;
+  calendar?: { title: string; startsAt: string; endsAt: string; location?: string } | null;
 };
 
 export type Home = {
-  user: { firstName: string; initials?: string; homePlace?: Place | null };
+  user: { firstName: string; initials?: string; avatar?: unknown; homePlace?: { label: string } | null };
   unreadNotifications?: number;
+  unreadMessages?: number;
   categories?: Category[];
-  activeJob?: (TaskSummary & { progress?: Progress }) | null;
+  activeJob?: TaskSummary | null;
 };
 
 export type TaskerProfile = {
+  id?: string;
+  userId?: string;
   headline?: string | null;
   bio?: string | null;
-  skills?: (string | Category)[];
+  skills?: (string | CategoryRef)[];
   yearsExperience?: number | null;
   serviceArea?: { label: string; lat: number; lng: number; radiusKm: number } | null;
   available?: boolean;
-  abn?: { abn?: string; businessName?: string | null; gstRegistered?: boolean; status?: string } | null;
-  completion?: { complete?: boolean; percent?: number; missing?: string[] };
-  [k: string]: unknown;
+  listed?: boolean;
+  completion?: { complete?: boolean; missing?: string[] };
+  /** Shape not documented yet: a string or `{ abn, businessName, status }`. */
+  abn?: string | { abn?: string; businessName?: string | null; status?: string; verified?: boolean } | null;
+  businessName?: string | null;
+  gstRegistered?: boolean;
+  badges?: { type?: string; label: string }[];
+  stats?: { ratingAvg?: number | null; ratingCount?: number; completedTasks?: number; completionRate?: number };
+  portfolio?: ImageSet[];
+  payoutsEnabled?: boolean;
 };
 
-export type UploadTicket = { url: string; fields: Record<string, string>; key: string };
+export type UploadTicket = { url: string; fields: Record<string, string>; key: string; maxBytes?: number; expiresInSec?: number };
+
+/** Stored images come back as two sizes of WebP; the URLs never change. */
+export type ImageSet = { id?: string; small?: string; large?: string; caption?: string | null };
+
+/** PUT /devices/current */
+export type Device = {
+  deviceId: string;
+  platform: string;
+  appVersion?: string;
+  pushEnabled: boolean;
+  lastSeenAt?: string;
+  isCurrent?: boolean;
+};
+
+/** GET /taskers row (public tradie card). */
+export type TaskerCard = {
+  userId: string;
+  displayName: string;
+  initials?: string;
+  avatar?: unknown;
+  headline?: string | null;
+  skills?: CategoryRef[];
+  serviceAreaLabel?: string;
+  distanceKm?: number | null;
+  badges?: { type?: string; label: string }[];
+  yearsExperience?: number | null;
+  stats?: { ratingAvg?: number | null; ratingCount?: number; completedTasks?: number; completionRate?: number };
+};
+
+/** GET /notifications row. `type` + `data` match the push payload. */
+export type AppNotification = {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  data: { taskId?: string; offerId?: string; conversationId?: string };
+  read: boolean;
+  createdAt: string;
+};
+
+/** One chat thread per quote. */
+export type Conversation = {
+  id: string;
+  offerId: string;
+  task: { id: string; title: string; status: TaskStatus | string } | null;
+  offerStatus: string | null;
+  myRole: Role;
+  other: PersonSummary | null;
+  canSend: boolean;
+  /** Phone numbers / emails allowed (this tradie is booked). */
+  contactAllowed: boolean;
+  unread: number;
+  lastMessage: { text: string; mine: boolean; at: string } | null;
+  lastMessageAt: string | null;
+};
+
+export type ChatMessage = { id: string; text: string; senderId: string; mine: boolean; createdAt: string };
+
+/** A customer's review of a completed job. */
+export type Review = {
+  id: string;
+  taskId?: string;
+  taskTitle: string;
+  rating: number;
+  comment?: string | null;
+  reviewer?: PersonSummary | null;
+  createdAt: string;
+};
+
+/** GET /taskers/:userId (public tradie profile). */
+export type PublicTasker = {
+  userId: string;
+  displayName: string;
+  avatar?: { small?: string; large?: string } | null;
+  headline?: string | null;
+  bio?: string | null;
+  skills?: CategoryRef[];
+  yearsExperience?: number | null;
+  serviceArea?: { label: string; radiusKm: number } | null;
+  available?: boolean;
+  portfolio?: ImageSet[];
+  badges?: { type?: string; label: string; shortLabel?: string }[];
+  stats?: { ratingAvg?: number | null; ratingCount?: number; completedTasks?: number; completionRate?: number | null };
+  verified?: { phone?: boolean; email?: boolean; id?: boolean; abn?: boolean };
+  gstRegistered?: boolean;
+  memberSince?: string;
+};

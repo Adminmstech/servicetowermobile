@@ -30,7 +30,7 @@ export function PostTaskScreen({ navigation, route }: RootProps<'PostTask'>) {
   }, [category, categories]);
 
   const errors = {
-    title: draft.title.trim().length < 3 ? 'Give your job a short title (at least 3 characters).' : undefined,
+    title: draft.title.trim().length < 5 ? 'Give your job a short title (5–60 characters).' : undefined,
     categoryId: !draft.categoryId ? 'Pick the trade you need.' : undefined,
     date: draft.dateMode !== 'flexible' && !draft.date ? 'Pick a date.' : undefined,
   };

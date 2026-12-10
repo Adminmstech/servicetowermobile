@@ -37,4 +37,28 @@ export const secureStore = {
     await write(DEVICE, id);
     return id;
   },
+
+  /**
+   * Idempotency-Key for accepting a quote. Kept until the booking succeeds (or definitely fails), so a retry
+   * after a timeout or an app restart reuses it and can never double-book.
+   */
+  async getAcceptKey(offerId: string): Promise<string> {
+    const service = `com.trademate.accept.${offerId}`;
+    const existing = await read(service);
+    if (existing) return existing;
+    const key = uuid();
+    await write(service, key).catch(() => undefined);
+    return key;
+  },
+  clearAcceptKey: (offerId: string) =>
+    Keychain.resetGenericPassword({ service: `com.trademate.accept.${offerId}` }).then(
+      () => undefined,
+      () => undefined,
+    ),
+};
+
+/** Small yes/no flags that should survive an app restart (e.g. "already asked for push"). */
+export const flags = {
+  get: async (name: string) => (await read(`com.trademate.flag.${name}`)) === '1',
+  set: (name: string) => write(`com.trademate.flag.${name}`, '1').catch(() => undefined),
 };

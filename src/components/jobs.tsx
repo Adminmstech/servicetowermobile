@@ -5,9 +5,9 @@ import { C } from '../theme';
 import { Icon } from './Icon';
 import { IconTile, Pill, PressCard, T } from './ui';
 import { categoryIcon } from './states';
-import type { PersonSummary, Progress, TaskSummary } from '../api/types';
+import type { Progress, TaskSummary } from '../api/types';
 
-export const personInitials = (p?: Partial<PersonSummary> | null) =>
+export const personInitials = (p?: { displayName?: string; initials?: string } | null) =>
   p?.initials ||
   (p?.displayName ?? '')
     .split(/\s+/)
@@ -18,14 +18,15 @@ export const personInitials = (p?: Partial<PersonSummary> | null) =>
   '?';
 
 /** Suburb only – never a street address or coordinates. */
-export const suburbOf = (t?: Partial<TaskSummary> | null) =>
-  (t?.suburb as string | undefined) ?? t?.place?.suburb ?? t?.place?.label ?? '';
+export const suburbOf = (t?: Partial<TaskSummary> | null) => t?.place?.suburb ?? t?.place?.label ?? '';
 
-export const distanceLabel = (km?: number) =>
-  typeof km === 'number' ? (km < 1 ? '<1 km away' : `${Math.round(km)} km away`) : '';
+export const distanceLabel = (km?: number | null) =>
+  typeof km === 'number' ? (km < 1 ? '<1 km away' : `${km < 10 ? km.toFixed(1) : Math.round(km)} km away`) : '';
 
-export const taskMeta = (t: TaskSummary) =>
-  [t.category?.name, t.schedule?.label, suburbOf(t), distanceLabel(t.distanceKm)].filter(Boolean).join(' · ');
+/** The booked slot once there is one, otherwise the requested schedule. */
+export const whenOf = (t: TaskSummary) => t.booking?.slot?.label ?? t.schedule?.label ?? '';
+
+export const taskMeta = (t: TaskSummary) => [t.category?.name, whenOf(t), suburbOf(t), distanceLabel(t.distanceKm)].filter(Boolean).join(' · ');
 
 export function refreshControl(refreshing: boolean, onRefresh: () => void) {
   return <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[C.blue]} tintColor={C.blue} />;
@@ -89,7 +90,7 @@ export function TaskRow({ task, onPress, right }: { task: TaskSummary; onPress?:
           {task.title}
         </T>
         <T size={12} color={C.muted} numberOfLines={2}>
-          {task.subtitle ?? taskMeta(task)}
+          {taskMeta(task)}
         </T>
       </View>
       {right ??

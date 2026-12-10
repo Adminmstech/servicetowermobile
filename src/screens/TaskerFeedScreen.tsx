@@ -9,6 +9,7 @@ import { useApi, usePaginated, useRefreshOnFocus } from '../api/hooks';
 import { taskerApi, tasksApi } from '../api/services';
 import type { TaskSummary } from '../api/types';
 import { useApp } from '../state/AppState';
+import { BellButton } from '../components/BellButton';
 import { TabProps } from '../navigation/types';
 import { TAB_BAR_SPACE } from '../navigation/TabBar';
 
@@ -31,7 +32,7 @@ export function TaskerFeedScreen({ navigation }: TabProps<'Home'>) {
   const header = (
     <View style={{ gap: 14, paddingBottom: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Avatar initials={user?.initials ?? user?.firstName?.[0] ?? '?'} size={44} radius={15} />
+        <Avatar initials={user?.initials ?? user?.firstName?.[0] ?? '?'} image={user?.avatar} size={44} radius={15} />
         <View style={{ flex: 1 }}>
           <T w={600} size={13} color={C.muted}>
             G’day{user?.firstName ? `, ${user.firstName}` : ''}
@@ -39,7 +40,13 @@ export function TaskerFeedScreen({ navigation }: TabProps<'Home'>) {
           <T w={800} size={22} ls={-0.02} accessibilityRole="header">
             Jobs near you
           </T>
+          {typeof feed.meta.radiusKm === 'number' ? (
+            <T w={600} size={12} color={C.muted}>
+              Within {feed.meta.radiusKm} km{profile.data?.serviceArea?.label ? ` of ${profile.data.serviceArea.label}` : ''}
+            </T>
+          ) : null}
         </View>
+        <BellButton />
       </View>
 
       {incomplete ? (
@@ -131,9 +138,9 @@ function FeedCard({ task, onPress }: { task: TaskSummary; onPress: () => void })
           <T w={800} size={15} numberOfLines={2}>
             {task.title}
           </T>
-          {task.category?.name ? (
+          {task.category?.name || task.poster?.displayName ? (
             <T w={600} size={12} color={C.muted}>
-              {task.category.name}
+              {[task.category?.name, task.poster?.displayName].filter(Boolean).join(' · ')}
             </T>
           ) : null}
         </View>

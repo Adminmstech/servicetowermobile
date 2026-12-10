@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { C, F } from '../theme';
 import { Button, Glass, Screen, T, TopBar } from '../components/ui';
 import { FieldError } from '../components/states';
-import { ApiError } from '../api/client';
+import { KeyboardView } from '../components/KeyboardView';
+import { errorMessage } from '../api/client';
 import { authApi } from '../api/services';
 import { useApp } from '../state/AppState';
 import { RootProps } from '../navigation/types';
@@ -33,7 +34,7 @@ export function VerifyCodeScreen({ navigation, route }: RootProps<'VerifyCode'>)
       const r = await authApi.verifyEmail({ email, code: value, firstName, lastName, role });
       await signIn(r.data); // navigator switches to the signed-in stack
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+      setError(errorMessage(e));
       setCode('');
       input.current?.focus();
     } finally {
@@ -47,13 +48,13 @@ export function VerifyCodeScreen({ navigation, route }: RootProps<'VerifyCode'>)
       const r = await authApi.sendEmailCode(email);
       setWait(r.data?.resendAfterSec ?? 60);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Couldn’t resend the code.');
+      setError(errorMessage(e));
     }
   };
 
   return (
     <Screen bottomInset={false}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="height">
+      <KeyboardView>
         <TopBar title="" onBack={() => navigation.goBack()} />
         <View style={{ flex: 1, gap: 14, paddingHorizontal: 22, paddingTop: 8 }}>
           <T w={800} size={28} lh={1.15} ls={-0.025} accessibilityRole="header">
@@ -113,7 +114,7 @@ export function VerifyCodeScreen({ navigation, route }: RootProps<'VerifyCode'>)
             )}
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardView>
     </Screen>
   );
 }

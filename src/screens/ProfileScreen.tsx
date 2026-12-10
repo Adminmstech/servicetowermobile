@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, View } from 'react-native';
+import { launchImageLibrary } from 'react-native-image-picker';
 import { C } from '../theme';
 import { Icon, IconName } from '../components/Icon';
 import { Avatar, Glass, IconTile, Pill, Screen, Segmented, T } from '../components/ui';
 import { ApiError, errorMessage } from '../api/client';
-import { authApi } from '../api/services';
+import { authApi, ImageType, meApi, uploadImage } from '../api/services';
 import type { Role } from '../api/types';
 import { useApp } from '../state/AppState';
 import { initials } from '../utils/format';
@@ -15,9 +16,63 @@ import { TAB_BAR_SPACE } from '../navigation/TabBar';
 type Row = { icon: IconName; label: string; sub?: string; onPress?: () => void; danger?: boolean };
 
 export function ProfileScreen({ navigation }: TabProps<'Profile'>) {
-  const { user, config, signOut, switchRole } = useApp();
+  const { user, config, signOut, switchRole, setUser } = useApp();
   const [busy, setBusy] = useState<null | 'role' | 'logout' | 'delete'>(null);
+  /** null = idle; 0–1 = avatar upload progress. */
+  const [avatarProgress, setAvatarProgress] = useState<number | null>(null);
   if (!user) return null;
+
+  const uploadsOn = !!config.features?.uploads;
+
+  const pickAvatar = async () => {
+    const res = await launchImageLibrary({
+      mediaType: 'photo',
+      selectionLimit: 1,
+      quality: 0.8,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      // iOS: JPEG instead of HEIC.
+      assetRepresentationMode: 'compatible',
+    });
+    const a = res.assets?.[0];
+    if (!a?.uri) return;
+    const type: ImageType = a.type === 'image/png' || a.type === 'image/webp' ? a.type : 'image/jpeg';
+    setAvatarProgress(0);
+    try {
+      const key = await uploadImage(() => meApi.avatarUploadUrl(type), { uri: a.uri, type, size: a.fileSize }, setAvatarProgress);
+      const r = await meApi.confirmAvatar(key);
+      if (r.data?.id) setUser(r.data);
+    } catch (e) {
+      Alert.alert('Couldn’t update your photo', errorMessage(e));
+    } finally {
+      setAvatarProgress(null);
+    }
+  };
+
+  const removeAvatar = async () => {
+    setAvatarProgress(0);
+    try {
+      const r = await meApi.removeAvatar();
+      if (r.data?.id) setUser(r.data);
+    } catch (e) {
+      Alert.alert('Couldn’t remove your photo', errorMessage(e));
+    } finally {
+      setAvatarProgress(null);
+    }
+  };
+
+  const editAvatar = () => {
+    if (avatarProgress !== null) return;
+    if (!user.avatar) {
+      pickAvatar();
+      return;
+    }
+    Alert.alert('Profile photo', undefined, [
+      { text: 'Choose a new photo', onPress: pickAvatar },
+      { text: 'Remove photo', style: 'destructive', onPress: removeAvatar },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
 
   const role = user.activeRole;
   const name = user.displayName ?? ([user.firstName, user.lastName].filter(Boolean).join(' ') || 'Your account');
@@ -105,7 +160,41 @@ export function ProfileScreen({ navigation }: TabProps<'Profile'>) {
           Profile
         </T>
         <Glass radius={24} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 }}>
-          <Avatar initials={user.initials ?? initials(user.firstName ?? '', user.lastName ?? '')} size={62} radius={20} />
+          <Pressable
+            disabled={!uploadsOn}
+            onPress={editAvatar}
+            accessibilityRole="button"
+            accessibilityLabel={user.avatar ? 'Change profile photo' : 'Add a profile photo'}>
+            <Avatar initials={user.initials ?? initials(user.firstName ?? '', user.lastName ?? '')} image={user.avatar} size={62} radius={20} />
+            {avatarProgress !== null ? (
+              <View style={{ position: 'absolute', inset: 0, borderRadius: 20, backgroundColor: 'rgba(14,27,42,0.5)', alignItems: 'center', justifyContent: 'center' }}>
+                {avatarProgress > 0 ? (
+                  <T w={800} size={13} color={C.white}>
+                    {Math.round(avatarProgress * 100)}%
+                  </T>
+                ) : (
+                  <ActivityIndicator color={C.white} />
+                )}
+              </View>
+            ) : uploadsOn ? (
+              <View
+                style={{
+                  position: 'absolute',
+                  right: -4,
+                  bottom: -4,
+                  width: 26,
+                  height: 26,
+                  borderRadius: 13,
+                  backgroundColor: C.orange,
+                  borderWidth: 2,
+                  borderColor: C.white,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Icon name="camera" size={13} strokeWidth={2.4} color={C.onOrange} />
+              </View>
+            ) : null}
+          </Pressable>
           <View style={{ flex: 1, gap: 3 }}>
             <T w={800} size={18}>
               {name}

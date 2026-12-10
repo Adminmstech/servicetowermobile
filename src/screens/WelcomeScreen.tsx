@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, glass } from '../theme';
 import { Icon } from '../components/Icon';
-import { Avatar, Button, Field, GradientBg, Segmented, T } from '../components/ui';
+import { Button, Field, GradientBg, Segmented, T } from '../components/ui';
 import { FieldError } from '../components/states';
-import { ApiError } from '../api/client';
+import { KeyboardView } from '../components/KeyboardView';
+import { ApiError, errorMessage } from '../api/client';
 import { authApi } from '../api/services';
 import type { Role } from '../api/types';
+import { useApp } from '../state/AppState';
 import { RootProps } from '../navigation/types';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -19,16 +21,53 @@ export function WelcomeScreen({ navigation, route }: RootProps<'Welcome'>) {
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const { config, signIn } = useApp();
+  const codeLogin = config.features?.emailLogin !== false;
+  // Log in with an emailed code (default) or a password (demo accounts / people who set one).
+  const [method, setMethod] = useState<'code' | 'password'>(codeLogin ? 'code' : 'password');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const signup = mode === 'signup';
+  const withPassword = !signup && method === 'password';
+
+  const passwordLogin = async () => {
+    setBusy(true);
+    try {
+      const r = await authApi.login(email.trim(), password);
+      await signIn(r.data); // navigator switches to the signed-in stack
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'INVALID_CREDENTIALS') setErrors({ password: err.message });
+      else if (err instanceof ApiError && err.code === 'PASSWORD_NOT_SET') {
+        setErrors({ form: `${err.message}. We’ll email you a code instead.` });
+        setMethod('code');
+      } else if (err instanceof ApiError && Object.keys(err.fieldErrors).length) setErrors(err.fieldErrors);
+      else setErrors({ form: errorMessage(err) });
+      setBusy(false);
+    }
+  };
+
+  const forgot = async () => {
+    if (!EMAIL_RE.test(email.trim())) return setErrors({ email: 'Enter your email first, then tap “Forgot password?”.' });
+    setBusy(true);
+    try {
+      await authApi.forgotPassword(email.trim());
+      navigation.navigate('ResetPassword', { email: email.trim() });
+    } catch (err) {
+      setErrors({ form: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async () => {
     const e: Record<string, string> = {};
     if (signup && !first.trim()) e.firstName = 'Enter your first name.';
     if (!EMAIL_RE.test(email.trim())) e.email = 'Enter a valid email address.';
+    if (withPassword && !password) e.password = 'Enter your password.';
     setErrors(e);
     if (Object.keys(e).length) return;
+    if (withPassword) return passwordLogin();
 
     setBusy(true);
     try {
@@ -39,17 +78,15 @@ export function WelcomeScreen({ navigation, route }: RootProps<'Welcome'>) {
         resendAfterSec: r.data?.resendAfterSec,
       });
     } catch (err) {
-      if (err instanceof ApiError) {
-        const fe = err.fieldErrors;
-        setErrors(Object.keys(fe).length ? fe : { form: err.message });
-      } else setErrors({ form: 'Something went wrong. Please try again.' });
+      const fe = err instanceof ApiError ? err.fieldErrors : {};
+      setErrors(Object.keys(fe).length ? fe : { form: errorMessage(err) });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="height">
+    <KeyboardView>
       <GradientBg />
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top }} keyboardShouldPersistTaps="handled">
         <View style={{ flex: 1, gap: 12, paddingHorizontal: 22, paddingTop: 18, paddingBottom: 10 }}>
@@ -76,7 +113,7 @@ export function WelcomeScreen({ navigation, route }: RootProps<'Welcome'>) {
             )}
           </T>
           <T size={14} lh={1.45} color={C.muted}>
-            {signup ? 'Post a job, compare quotes, book in a tap.' : 'We’ll email you a 6-digit code to log in.'}
+            {signup ? 'Post a job, compare quotes, book in a tap.' : withPassword ? 'Log in with your email and password.' : 'We’ll email you a 6-digit code to log in.'}
           </T>
         </View>
 
@@ -129,18 +166,65 @@ export function WelcomeScreen({ navigation, route }: RootProps<'Welcome'>) {
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
-              returnKeyType="go"
-              onSubmitEditing={submit}
+              returnKeyType={withPassword ? 'next' : 'go'}
+              onSubmitEditing={withPassword ? undefined : submit}
             />
             <FieldError message={errors.email} />
           </View>
+          {withPassword && (
+            <View>
+              <Field
+                label="Password"
+                placeholder="Your password"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoCapitalize="none"
+                autoComplete="current-password"
+                returnKeyType="go"
+                onSubmitEditing={submit}
+              />
+              <FieldError message={errors.password} />
+              <Pressable onPress={forgot} accessibilityRole="button" hitSlop={10} style={{ alignSelf: 'flex-end', marginTop: 6 }}>
+                <T w={700} size={13} color={C.blue}>
+                  Forgot password?
+                </T>
+              </Pressable>
+            </View>
+          )}
           <FieldError message={errors.form} />
           <Button
-            label={busy ? 'Sending code…' : signup ? (role === 'poster' ? 'Create account' : 'Join as a tradie') : 'Email me a code'}
+            label={
+              busy
+                ? withPassword
+                  ? 'Logging in…'
+                  : 'Please wait…'
+                : signup
+                  ? role === 'poster'
+                    ? 'Create account'
+                    : 'Join as a tradie'
+                  : withPassword
+                    ? 'Log in'
+                    : 'Email me a code'
+            }
             icon={busy ? undefined : 'arrowRight'}
             disabled={busy}
             onPress={submit}
           />
+          {!signup && codeLogin && (
+            <Pressable
+              onPress={() => {
+                setErrors({});
+                setMethod(withPassword ? 'code' : 'password');
+              }}
+              accessibilityRole="button"
+              hitSlop={10}
+              style={{ alignSelf: 'center' }}>
+              <T w={700} size={13} color={C.blue}>
+                {withPassword ? 'Email me a code instead' : 'Use a password instead'}
+              </T>
+            </Pressable>
+          )}
           <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
             <T size={13} color={C.muted}>
               {signup ? 'Already a member? ' : 'New to TradeMate? '}
@@ -159,7 +243,7 @@ export function WelcomeScreen({ navigation, route }: RootProps<'Welcome'>) {
           </View>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardView>
   );
 }
 
@@ -169,19 +253,21 @@ function Hero() {
     <View style={{ height: 196 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={[glass, { position: 'absolute', left: 0, top: 14, width: 210, gap: 8, padding: 14, borderRadius: 20, transform: [{ rotate: '-3deg' }] }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Avatar initials="LW" size={34} />
+          <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="send" size={16} color={C.white} />
+          </View>
           <View>
             <T w={700} size={13}>
-              Liam W.
+              Quotes from local tradies
             </T>
             <T size={11} color={C.muted}>
-              Plumber · ★ 4.9
+              Verified · rated by customers
             </T>
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-          <T w={800} size={26} color={C.blue}>
-            $225
+          <T w={800} size={20} color={C.blue}>
+            Fixed price
           </T>
           <T w={600} size={11} color={C.muted}>
             incl. GST
@@ -193,7 +279,7 @@ function Hero() {
           <Icon name="check" size={14} strokeWidth={3} color={C.onOrange} />
         </View>
         <T w={700} size={12}>
-          Booked · Sat 9am
+          Booked in a tap
         </T>
       </View>
       <View style={{ position: 'absolute', right: 4, bottom: 6, width: 190, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 }}>

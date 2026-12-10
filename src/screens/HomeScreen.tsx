@@ -2,13 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { C, F, glass, selectedBlue } from '../theme';
 import { Icon, IconName } from '../components/Icon';
-import { Avatar, Glass, IconButton, IconTile, Pill, PressCard, Screen, SectionHeader, T } from '../components/ui';
+import { Avatar, Glass, IconTile, Pill, PressCard, Screen, SectionHeader, T } from '../components/ui';
 import { categoryIcon, ErrorState, LoadingState } from '../components/states';
 import { api } from '../api/client';
-import { useApi } from '../api/hooks';
+import { useApi, useRefreshOnFocus } from '../api/hooks';
 import { homeApi, searchApi } from '../api/services';
-import type { Category, TaskerSummary } from '../api/types';
+import type { Category, TaskerCard } from '../api/types';
+import { navigationRef } from '../navigation/navigationRef';
+import { personInitials, whenOf } from '../components/jobs';
 import { useApp } from '../state/AppState';
+import { BellButton } from '../components/BellButton';
 import { TabProps } from '../navigation/types';
 import { TAB_BAR_SPACE } from '../navigation/TabBar';
 
@@ -29,7 +32,7 @@ export function HomeScreen({ navigation }: TabProps<'Home'>) {
   const [searching, setSearching] = useState(false);
 
   // Refetch when coming back (e.g. after posting a job or changing suburb).
-  useEffect(() => navigation.addListener('focus', () => home.refresh()), [navigation]); // eslint-disable-line react-hooks/exhaustive-deps
+  useRefreshOnFocus(home.refresh);
 
   // Debounced trade/title search.
   useEffect(() => {
@@ -71,7 +74,7 @@ export function HomeScreen({ navigation }: TabProps<'Home'>) {
         contentContainerStyle={{ gap: 14, paddingHorizontal: 20, paddingTop: 18, paddingBottom: TAB_BAR_SPACE + 24 }}>
         {/* Greeting */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Avatar initials={initials || 'ME'} />
+          <Avatar initials={initials || 'ME'} image={h?.user.avatar ?? user?.avatar} />
           <View style={{ flex: 1, gap: 2 }}>
             <T w={800} size={15}>
               G’day{firstName ? `, ${firstName}` : ''}
@@ -89,11 +92,7 @@ export function HomeScreen({ navigation }: TabProps<'Home'>) {
               <Icon name="chevron" size={12} strokeWidth={2.4} color={C.muted} />
             </Pressable>
           </View>
-          <IconButton icon="bell" label={unread ? `Notifications, ${unread} new` : 'Notifications'} radius={22}>
-            {unread > 0 && (
-              <View style={{ position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: C.orange, borderWidth: 2, borderColor: C.white }} />
-            )}
-          </IconButton>
+          <BellButton fallbackUnread={unread} />
         </View>
 
         <T w={800} size={28} lh={1.15} ls={-0.025} accessibilityRole="header">
@@ -222,11 +221,11 @@ export function HomeScreen({ navigation }: TabProps<'Home'>) {
                       <T w={700} size={15} numberOfLines={1}>
                         {job.title}
                       </T>
-                      {(job.subtitle || job.schedule?.label) && (
+                      {whenOf(job) ? (
                         <T size={12} color={C.muted} numberOfLines={1}>
-                          {job.subtitle ?? job.schedule?.label}
+                          {[job.badge?.label, whenOf(job)].filter(Boolean).join(' · ')}
                         </T>
-                      )}
+                      ) : null}
                     </View>
                     <View style={{ width: 32, height: 32, borderRadius: 11, borderWidth: 1, borderColor: C.border, backgroundColor: C.blueSoft, alignItems: 'center', justifyContent: 'center' }}>
                       <Icon name="chevron" size={16} strokeWidth={2.4} color={C.blue} />
@@ -251,7 +250,7 @@ export function HomeScreen({ navigation }: TabProps<'Home'>) {
               </>
             )}
 
-            <TopTradies lat={place?.lat} lng={place?.lng} />
+            <TopTradies lat={user?.homePlace?.lat} lng={user?.homePlace?.lng} />
 
             {/* How it works */}
             <SectionHeader title="How TradeMate works" />
@@ -275,25 +274,45 @@ export function HomeScreen({ navigation }: TabProps<'Home'>) {
   );
 }
 
-/** Best-rated tradies serving the user's suburb (GET /taskers). Hidden when there's nothing to show. */
+/**
+ * Best-rated real tradies (GET /taskers): those serving the user's suburb, or, when nobody does
+ * (or no home suburb is set), the best rated anywhere. Hidden when there's nothing to show.
+ */
 function TopTradies({ lat, lng }: { lat?: number; lng?: number }) {
-  const [list, setList] = useState<TaskerSummary[]>([]);
+  const [list, setList] = useState<TaskerCard[]>([]);
+  const [near, setNear] = useState(false);
   useEffect(() => {
-    if (lat == null || lng == null) return setList([]);
-    api.get<TaskerSummary[]>('/taskers', { lat, lng, limit: 10 }).then(
-      r => setList(Array.isArray(r.data) ? r.data : []),
-      () => setList([]),
-    );
+    let cancelled = false;
+    const fetchList = (q: Record<string, number>) =>
+      api.get<TaskerCard[]>('/taskers', { ...q, limit: 10 }).then(
+        r => (Array.isArray(r.data) ? r.data : []),
+        () => [] as TaskerCard[],
+      );
+    (async () => {
+      const nearby = lat != null && lng != null ? await fetchList({ lat, lng }) : [];
+      const result = nearby.length ? nearby : await fetchList({});
+      if (cancelled) return;
+      setNear(nearby.length > 0);
+      setList(result);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [lat, lng]);
   if (!list.length) return null;
   return (
     <>
-      <SectionHeader title="Top-rated near you" />
+      <SectionHeader title={near ? 'Top-rated near you' : 'Top-rated tradies'} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, marginVertical: -12 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20 }}>
         {list.map((t, i) => (
-          <PressCard key={t.id ?? i} radius={20} label={t.displayName} style={{ width: 168, gap: 10, padding: 14 }}>
+          <PressCard
+            key={t.userId ?? i}
+            radius={20}
+            label={`${t.displayName}, view profile`}
+            onPress={t.userId ? () => navigationRef.navigate('TradieProfile', { userId: t.userId, name: t.displayName }) : undefined}
+            style={{ width: 168, gap: 10, padding: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Avatar initials={t.initials ?? t.displayName.slice(0, 2).toUpperCase()} size={40} radius={14} verified={!!t.badge} />
+              <Avatar initials={personInitials(t)} image={t.avatar} size={40} radius={14} verified={!!t.badges?.length} />
               <View style={{ flex: 1 }}>
                 <T w={800} size={13} numberOfLines={1}>
                   {t.displayName}
@@ -309,11 +328,11 @@ function TopTradies({ lat, lng }: { lat?: number; lng?: number }) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Icon name="star" filled size={13} color={C.orange} />
                 <T w={800} size={12}>
-                  {t.ratingAvg != null ? t.ratingAvg.toFixed(1) : 'New'}
+                  {t.stats?.ratingAvg != null ? t.stats.ratingAvg.toFixed(1) : 'New'}
                 </T>
-                {t.ratingCount ? (
+                {t.stats?.ratingCount ? (
                   <T w={600} size={11} color={C.muted}>
-                    ({t.ratingCount})
+                    ({t.stats.ratingCount})
                   </T>
                 ) : null}
               </View>

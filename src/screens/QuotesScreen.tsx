@@ -4,10 +4,11 @@ import { C, blueShadow, glass, heroBlue } from '../theme';
 import { Icon } from '../components/Icon';
 import { Avatar, Pill, Screen, Segmented, T, TopBar } from '../components/ui';
 import { EmptyState, ErrorState, LoadingState } from '../components/states';
-import { personInitials, refreshControl, suburbOf } from '../components/jobs';
+import { personInitials, refreshControl } from '../components/jobs';
 import { useApi, useRefreshOnFocus } from '../api/hooks';
 import { tasksApi } from '../api/services';
 import type { OfferSummary } from '../api/types';
+import { navigationRef } from '../navigation/navigationRef';
 import { RootProps } from '../navigation/types';
 
 type Sort = 'best' | 'price' | 'rating';
@@ -38,8 +39,7 @@ export function QuotesScreen({ navigation, route }: RootProps<'Quotes'>) {
             )}
           </View>
           <T size={13} color="rgba(255,255,255,0.9)">
-            {task.summary ??
-              [task.category?.name, task.schedule?.label, suburbOf(task), task.budget?.label ? `Budget ${task.budget.label}` : ''].filter(Boolean).join(' · ')}
+            {task.summary ?? (task.budget?.label ? `Budget ${task.budget.label}` : '')}
           </T>
           <T w={700} size={13} color={C.white}>
             {offers.length ? `${offers.length} quote${offers.length > 1 ? 's' : ''} so far · more may arrive` : 'Waiting for quotes'}
@@ -108,8 +108,13 @@ function QuoteCard({ q, onView }: { q: OfferSummary; onView: () => void }) {
           </T>
         </View>
       )}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Avatar initials={personInitials(t)} size={46} radius={16} verified={!!t.badge} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t.displayName}, view profile and reviews`}
+        disabled={!t.userId}
+        onPress={() => t.userId && navigationRef.navigate('TradieProfile', { userId: t.userId, name: t.displayName })}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Avatar initials={personInitials(t)} image={t.avatar} size={46} radius={16} verified={!!t.badge} />
         <View style={{ flex: 1, gap: 3 }}>
           <T w={800} size={15}>
             {t.displayName}
@@ -125,8 +130,13 @@ function QuoteCard({ q, onView }: { q: OfferSummary; onView: () => void }) {
           <T w={800} size={22} ls={-0.02} color={C.blue}>
             {q.total.label}
           </T>
+          {q.gstIncluded ? (
+            <T w={700} size={10} color={C.muted}>
+              incl. GST
+            </T>
+          ) : null}
         </View>
-      </View>
+      </Pressable>
       <View style={{ height: 1, backgroundColor: C.divider }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         {q.slot?.label ? <Pill label={q.slot.label} bg={C.blueSoft} color={C.blue} size={11} w={700} /> : null}

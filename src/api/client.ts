@@ -32,6 +32,8 @@ export class ApiError extends Error {
     public status: number,
     public details?: unknown,
     public requestId?: string,
+    /** Seconds from `Retry-After` on 429s (code limits etc.). */
+    public retryAfterSec?: number,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -50,6 +52,8 @@ export class ApiError extends Error {
 }
 
 const SESSION_ENDED = ['REFRESH_TOKEN_INVALID', 'REFRESH_TOKEN_REUSED', 'ACCOUNT_DELETED'];
+/** Our access token isn't accepted: refresh once, and if that fails the session is over. */
+const TOKEN_REJECTED = ['TOKEN_EXPIRED', 'TOKEN_INVALID', 'UNAUTHENTICATED'];
 const TIMEOUT_MS = 20000;
 const MAX_RETRY_AFTER_S = 30;
 
@@ -162,18 +166,26 @@ async function send<T>(method: string, path: string, opts: RequestOptions = {}, 
   if (json?.success) return { data: json.data as T, meta: json.meta ?? {} };
 
   const err = json?.error ?? {};
+  const retryAfter = Number(res.headers.get('Retry-After')) || undefined;
   const error = new ApiError(
     err.code ?? `HTTP_${res.status}`,
     err.message ?? 'Something went wrong. Please try again.',
     res.status,
     err.details,
     json?.meta?.requestId,
+    retryAfter,
   );
 
-  if (res.status === 401 && error.code === 'TOKEN_EXPIRED' && auth && attempt === 0) {
+  if (res.status === 401 && auth && TOKEN_REJECTED.includes(error.code)) {
     accessToken = null;
-    if (await refreshSession()) return send<T>(method, path, opts, attempt + 1);
+    if (attempt === 0 && (await refreshSession())) return send<T>(method, path, opts, attempt + 1);
+    // No usable session left (refresh failed or was rejected): back to Welcome.
+    if (error.code !== 'TOKEN_EXPIRED' || !(await secureStore.getRefreshToken())) {
+      await session.clear();
+      apiEvents.emit({ type: 'signedOut', reason: error.code });
+    }
   }
+  if (error.code === 'ROLE_NOT_ALLOWED') apiEvents.emit({ type: 'roleNotAllowed', message: error.message });
   if (res.status === 426 || error.code === 'APP_UPDATE_REQUIRED') {
     const d = (error.details ?? {}) as { storeUrl?: string };
     apiEvents.emit({ type: 'updateRequired', storeUrl: d.storeUrl, message: error.message });
@@ -183,8 +195,10 @@ async function send<T>(method: string, path: string, opts: RequestOptions = {}, 
     await session.clear();
     apiEvents.emit({ type: 'signedOut', reason: error.code });
   }
-  if (res.status === 429 && attempt === 0) {
-    const wait = Math.min(Number(res.headers.get('Retry-After')) || 2, MAX_RETRY_AFTER_S);
+  // General throttling: wait and retry once. Code limits (OTP_SEND_LIMIT, OTP_TOO_MANY_ATTEMPTS) are shown
+  // to the user instead – retrying them automatically would resend a code or burn an attempt.
+  if (res.status === 429 && error.code === 'RATE_LIMITED' && attempt === 0 && (retryAfter ?? 2) <= MAX_RETRY_AFTER_S) {
+    const wait = retryAfter ?? 2;
     await sleep(wait * 1000);
     return send<T>(method, path, opts, attempt + 1);
   }
@@ -199,8 +213,14 @@ export const api = {
   del: <T>(path: string, body?: unknown, opts?: RequestOptions) => send<T>('DELETE', path, { ...opts, body }),
 };
 
-/** Human-readable message for any thrown value. */
+/** Human-readable message for any thrown value (adds the wait time to 429s). */
 export function errorMessage(e: unknown) {
-  if (e instanceof ApiError) return e.message;
+  if (e instanceof ApiError) {
+    if (e.status === 429 && e.retryAfterSec) {
+      const wait = e.retryAfterSec >= 90 ? `${Math.ceil(e.retryAfterSec / 60)} minutes` : `${e.retryAfterSec} seconds`;
+      return `${e.message} Try again in ${wait}.`;
+    }
+    return e.message;
+  }
   return 'Something went wrong. Please try again.';
 }

@@ -1,8 +1,8 @@
-import React, { useRef, useState } from 'react';
-import { Alert, Linking, ScrollView, View } from 'react-native';
+import React, { useState } from 'react';
+import { Alert, ScrollView, View } from 'react-native';
 import { C, glass } from '../theme';
 import { Icon, IconName } from '../components/Icon';
-import { Avatar, Button, FooterBar, Glass, Screen, T, TopBar } from '../components/ui';
+import { Avatar, Button, FooterBar, Glass, IconButton, Pill, Screen, T, TopBar } from '../components/ui';
 import { SlideToConfirm } from '../components/SlideToConfirm';
 import { ErrorState, FieldError, LoadingState } from '../components/states';
 import { personInitials } from '../components/jobs';
@@ -10,48 +10,48 @@ import { useApi } from '../api/hooks';
 import { ApiError, errorMessage } from '../api/client';
 import { offersApi } from '../api/services';
 import type { AcceptResponse } from '../api/types';
+import { secureStore } from '../api/secureStore';
+import { addToCalendar } from '../native/calendar';
 import { useApp } from '../state/AppState';
-import { uuid } from '../utils/uuid';
 import { RootProps } from '../navigation/types';
 
-/** Google Calendar "add event" link – works on any Android phone with a browser or the Calendar app. */
-function calendarUrl(c: NonNullable<AcceptResponse['calendar']>) {
-  const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const qs = [
-    'action=TEMPLATE',
-    `text=${encodeURIComponent(c.title)}`,
-    `dates=${stamp(c.startsAt)}/${stamp(c.endsAt)}`,
-    c.location ? `location=${encodeURIComponent(c.location)}` : '',
-  ]
-    .filter(Boolean)
-    .join('&');
-  return `https://calendar.google.com/calendar/render?${qs}`;
-}
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+/** Codes that mean this booking attempt is over – start a fresh key next time. */
+const FINAL = ['OFFER_NOT_PENDING', 'TASK_NOT_OPEN', 'OFFER_NOT_FOUND', 'TASK_NOT_FOUND', 'FORBIDDEN', 'ROLE_NOT_ALLOWED', 'IDEMPOTENCY_KEY_REUSED'];
 
 export function BookingScreen({ navigation, route }: RootProps<'Booking'>) {
-  const { offerId, taskId } = route.params;
-  const { user } = useApp();
+  const { offerId } = route.params;
+  const { user, config } = useApp();
   const q = useApi(() => offersApi.get(offerId), [offerId]);
   const [booking, setBooking] = useState(false);
   const [done, setDone] = useState<AcceptResponse | null>(null);
   const [error, setError] = useState<string>();
-  // One key per attempt to book this quote; reused on retry so a timed-out request can't double-book.
-  const idemKey = useRef(uuid());
 
   const accept = async () => {
     setBooking(true);
     setError(undefined);
+    // Same key for every retry of this booking (timeouts, app restarts), so it can never book twice.
+    const key = await secureStore.getAcceptKey(offerId);
     try {
-      const r = await offersApi.accept(offerId, idemKey.current);
+      let r;
+      for (let i = 0; ; i++) {
+        try {
+          r = await offersApi.accept(offerId, key);
+          break;
+        } catch (e) {
+          // The first attempt is still being processed on the server: wait and ask again with the same key.
+          if (e instanceof ApiError && e.code === 'IDEMPOTENCY_IN_PROGRESS' && i < 5) await sleep(1000);
+          else throw e;
+        }
+      }
+      await secureStore.clearAcceptKey(offerId);
       setDone(r.data);
       return true;
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'OFFER_NOT_PENDING') {
-        Alert.alert('Quote no longer available', e.message, [{ text: 'OK', onPress: () => navigation.goBack() }]);
-      } else if (e instanceof ApiError && e.code === 'TASK_NOT_OPEN') {
-        Alert.alert('Job already booked', e.message, [
-          { text: 'View job', onPress: () => (taskId ? navigation.replace('JobDetail', { taskId }) : navigation.goBack()) },
-        ]);
+      if (e instanceof ApiError && FINAL.includes(e.code)) await secureStore.clearAcceptKey(offerId);
+      if (e instanceof ApiError && (e.code === 'OFFER_NOT_PENDING' || e.code === 'TASK_NOT_OPEN')) {
+        // Back to the quotes list, which refreshes when it regains focus.
+        Alert.alert('This quote is no longer available', e.message, [{ text: 'OK', onPress: () => navigation.goBack() }]);
       } else setError(errorMessage(e));
       return false;
     } finally {
@@ -62,7 +62,7 @@ export function BookingScreen({ navigation, route }: RootProps<'Booking'>) {
   if (done) {
     const job = done.job;
     const slot = job?.booking?.slot?.label ?? q.data?.slot?.label;
-    const total = job?.booking?.total?.label ?? q.data?.total.label;
+    const total = job?.booking?.price?.label ?? q.data?.total.label;
     const who = q.data?.tasker.displayName ?? 'Your tradie';
     return (
       <Screen bottomInset={false}>
@@ -106,7 +106,7 @@ export function BookingScreen({ navigation, route }: RootProps<'Booking'>) {
               variant="glass"
               size={15}
               style={{ flex: 1 }}
-              onPress={() => Linking.openURL(calendarUrl(done.calendar!)).catch(() => Alert.alert('Couldn’t open your calendar'))}
+              onPress={() => addToCalendar(done.calendar!).catch(() => Alert.alert('Couldn’t open your calendar'))}
             />
           ) : null}
           <Button
@@ -140,23 +140,38 @@ export function BookingScreen({ navigation, route }: RootProps<'Booking'>) {
 
   const t = o.tasker;
   const canAccept = o.canAccept ?? (o.status ? o.status === 'pending' : true);
-  // Chat isn't available yet, so there's deliberately no message button here.
+  // Ask the tradie a question before booking (one chat per quote).
+  const canChat = !!config.features?.chat && (o.status === 'pending' || o.status === 'accepted');
   return (
     <Screen bottomInset={false}>
-      <TopBar title="Quote details" titleSize={18} onBack={() => navigation.goBack()} />
+      <TopBar
+        title="Quote details"
+        titleSize={18}
+        onBack={() => navigation.goBack()}
+        right={
+          canChat ? (
+            <IconButton icon="chat" label={`Message ${t.displayName}`} color={C.blue} onPress={() => navigation.navigate('ChatThread', { offerId, title: t.displayName })} />
+          ) : undefined
+        }
+      />
       <ScrollView contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20 }}>
         <Glass radius={24} style={{ gap: 14, padding: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Avatar initials={personInitials(t)} size={62} radius={20} verified={!!t.badge} />
+            <Avatar initials={personInitials(t)} image={t.avatar} size={62} radius={20} verified={!!t.badge} />
             <View style={{ flex: 1, gap: 3 }}>
               <T w={800} size={18}>
                 {t.displayName}
               </T>
-              {t.headline || t.badge?.label ? (
+              {t.headline ? (
                 <T w={600} size={13} color={C.muted}>
-                  {t.headline ?? t.badge?.label}
+                  {t.headline}
                 </T>
               ) : null}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                {t.licensedForThisJob ? <Pill label="Licensed for this job" bg={C.blueSoft} color={C.blue} size={10} w={700} /> : null}
+                {t.abnVerified ? <Pill label="ABN verified" bg={C.blueSoft} color={C.blue} size={10} w={700} /> : null}
+                {t.badge?.label ? <Pill label={t.badge.label} bg={C.blueSoft} color={C.blue} size={10} w={700} /> : null}
+              </View>
             </View>
           </View>
           <View style={{ flexDirection: 'row', paddingVertical: 10, borderRadius: 16, backgroundColor: 'rgba(10,77,140,0.06)', borderWidth: 1, borderColor: C.border }}>
@@ -164,6 +179,17 @@ export function BookingScreen({ navigation, route }: RootProps<'Booking'>) {
             <Stat value={String(t.completedTasks ?? 0)} label="jobs done" divider />
             <Stat value={typeof t.yearsExperience === 'number' ? `${t.yearsExperience} yrs` : '—'} label="experience" />
           </View>
+          {t.userId ? (
+            <Button
+              label="See profile, reviews and past work"
+              variant="glass"
+              icon="arrowRight"
+              height={42}
+              radius={14}
+              size={13}
+              onPress={() => navigation.navigate('TradieProfile', { userId: t.userId!, name: t.displayName })}
+            />
+          ) : null}
         </Glass>
 
         <Glass radius={24} style={{ gap: 10, padding: 16 }}>

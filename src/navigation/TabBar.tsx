@@ -7,6 +7,7 @@ import { C, glass } from '../theme';
 import { Icon, IconName } from '../components/Icon';
 import { T } from '../components/ui';
 import { useKeyboardVisible } from '../utils/useKeyboardVisible';
+import { useApp } from '../state/AppState';
 
 const TAB_ICONS: Record<string, IconName> = { Home: 'home', Jobs: 'jobs', Chat: 'chat', Profile: 'profile' };
 
@@ -15,6 +16,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const root = useNavigation();
   const keyboardOpen = useKeyboardVisible();
+  const { badges } = useApp();
 
   const tab = (index: number) => {
     const route = state.routes[index];
@@ -39,7 +41,18 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           borderWidth: 1,
           borderColor: focused ? C.border : 'transparent',
         }}>
-        <Icon name={TAB_ICONS[route.name]} size={21} strokeWidth={1.9} color={focused ? C.blue : C.muted} />
+        <View>
+          <Icon name={TAB_ICONS[route.name]} size={21} strokeWidth={1.9} color={focused ? C.blue : C.muted} />
+          {route.name === 'Chat' && badges.messages > 0 ? (
+            <View
+              accessibilityLabel={`${badges.messages} unread messages`}
+              style={{ position: 'absolute', top: -6, right: -10, minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: C.orange, borderWidth: 2, borderColor: C.white, alignItems: 'center', justifyContent: 'center' }}>
+              <T w={800} size={9.5} color={C.onOrange}>
+                {badges.messages > 99 ? '99+' : badges.messages}
+              </T>
+            </View>
+          ) : null}
+        </View>
         <T w={700} size={10.5} color={focused ? C.blue : C.muted}>
           {route.name}
         </T>

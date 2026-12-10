@@ -35,7 +35,7 @@ export function whenLabel(d: Pick<JobDraft, 'dateMode' | 'date' | 'timeOfDay'>) 
 const rootField = (path: string) => path.split(/[.[]/)[0];
 
 export function BudgetScreen({ navigation }: RootProps<'Budget'>) {
-  const { draft, setDraft, resetDraft, categories } = useApp();
+  const { draft, setDraft, resetDraft, categories, config, offerPush } = useApp();
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string>();
   const [budgetError, setBudgetError] = useState<string>();
@@ -47,9 +47,11 @@ export function BudgetScreen({ navigation }: RootProps<'Budget'>) {
       { icon: 'wrench', text: [draft.title || 'Untitled job', category?.name].filter(Boolean).join(' · ') },
       { icon: 'calendar', text: whenLabel(draft) },
       { icon: 'pin', text: draft.place?.label ?? 'No suburb chosen' },
-      { icon: 'camera', text: draft.photos.length ? `${draft.photos.length} photo${draft.photos.length > 1 ? 's' : ''}` : 'No photos' },
+      ...(config.features?.uploads
+        ? [{ icon: 'camera' as IconName, text: draft.photos.length ? `${draft.photos.length} photo${draft.photos.length > 1 ? 's' : ''}` : 'No photos' }]
+        : [{ icon: 'info' as IconName, text: draft.streetAddress.trim() ? 'Street address added – only your booked tradie sees it' : 'No street address' }]),
     ],
-    [draft, category],
+    [draft, category, config.features?.uploads],
   );
 
   const post = async () => {
@@ -76,12 +78,13 @@ export function BudgetScreen({ navigation }: RootProps<'Budget'>) {
         },
         streetAddress: draft.streetAddress.trim() || null,
         budgetCents: draft.budgetCents,
-        photoKeys: draft.photos.filter(p => p.status === 'done' && p.key).map(p => p.key!),
+        photoKeys: config.features?.uploads ? draft.photos.filter(p => p.status === 'done' && p.key).map(p => p.key!) : [],
       });
       submitted.current = true;
       const id = r.data.id;
       navigation.reset({ index: 1, routes: [{ name: 'Tabs', params: { screen: 'Jobs' } }, { name: 'Quotes', params: { taskId: id } }] });
       resetDraft();
+      offerPush();
     } catch (e) {
       if (e instanceof ApiError && (e.code === 'VALIDATION_FAILED' || e.code === 'CONTACT_INFO_NOT_ALLOWED')) {
         const fe: Record<string, string> = {};

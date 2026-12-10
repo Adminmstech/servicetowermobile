@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { C, F, glass, heroBlue, selectedBlue } from '../theme';
 import { Icon } from '../components/Icon';
 import { Avatar, Button, FooterBar, Glass, Pill, Screen, T, TopBar } from '../components/ui';
 import { ErrorState, FieldError, LoadingState } from '../components/states';
 import { distanceLabel, personInitials, suburbOf } from '../components/jobs';
+import { KeyboardView } from '../components/KeyboardView';
 import { useApi } from '../api/hooks';
 import { ApiError, errorMessage } from '../api/client';
 import { offersApi, taskerApi, tasksApi } from '../api/services';
 import type { OfferDetail } from '../api/types';
 import { centsPreview, toCents, upcomingDays } from '../utils/format';
 import { RootProps } from '../navigation/types';
+import { useApp } from '../state/AppState';
 
 type Item = { label: string; amount: string };
 
@@ -24,11 +26,12 @@ const TIMES = [
 const MAX_ITEMS = 6;
 
 export function SendQuoteScreen({ navigation, route }: RootProps<'SendQuote'>) {
+  const { offerPush } = useApp();
   const { taskId } = route.params;
   const days = useMemo(() => upcomingDays(10, 0), []);
   const task = useApi(() => tasksApi.get(taskId), [taskId]);
   const profile = useApi(() => taskerApi.profile(), []);
-  const gstRegistered = !!profile.data?.abn?.gstRegistered;
+  const gstRegistered = !!profile.data?.gstRegistered;
 
   const [items, setItems] = useState<Item[]>([{ label: 'Labour', amount: '' }]);
   const [date, setDate] = useState(days[1].iso);
@@ -82,7 +85,7 @@ export function SendQuoteScreen({ navigation, route }: RootProps<'SendQuote'>) {
     });
     setErrors(e);
     if (Object.keys(e).length) return;
-    if (totalCents <= 0) return setFormError('Your quote total must be more than $0.');
+    if (totalCents < 1000 || totalCents > 10000000) return setFormError('Your quote total must be between $10 and $100,000.');
 
     const body = {
       items: items.map(i => ({ label: i.label.trim(), amountCents: toCents(i.amount) })),
@@ -96,6 +99,7 @@ export function SendQuoteScreen({ navigation, route }: RootProps<'SendQuote'>) {
       const r = existingId ? await offersApi.update(existingId, body) : await tasksApi.sendOffer(taskId, body);
       setExistingId(r.data?.id ?? existingId);
       setSent(r.data);
+      if (!existingId) offerPush();
     } catch (err) {
       if (!(err instanceof ApiError)) return setFormError(errorMessage(err));
       const d = (err.details ?? {}) as { missing?: string[]; offerId?: string };
@@ -104,7 +108,8 @@ export function SendQuoteScreen({ navigation, route }: RootProps<'SendQuote'>) {
           navigation.navigate('TaskerProfile', { missing: Array.isArray(d.missing) ? d.missing : undefined });
           return;
         case 'OFFER_ALREADY_EXISTS': {
-          const id = d.offerId ?? myOfferId;
+          // Find their existing quote on this job and update it instead.
+          const id = d.offerId ?? myOfferId ?? (await tasksApi.get(taskId).then(x => x.data.myOffer?.id, () => undefined));
           if (id) {
             setExistingId(id);
             try {
@@ -169,7 +174,7 @@ export function SendQuoteScreen({ navigation, route }: RootProps<'SendQuote'>) {
 
   return (
     <Screen bottomInset={false}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="height">
+      <KeyboardView>
         <TopBar
           title={existingId ? 'Edit your quote' : 'Send a quote'}
           titleSize={18}
@@ -179,7 +184,7 @@ export function SendQuoteScreen({ navigation, route }: RootProps<'SendQuote'>) {
         <ScrollView contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
           <View style={[heroBlue, { gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 22 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Avatar initials={personInitials(t.poster)} size={38} radius={13} bg="rgba(255,255,255,0.18)" />
+              <Avatar initials={personInitials(t.poster)} image={t.poster?.avatar} size={38} radius={13} bg="rgba(255,255,255,0.18)" />
               <View style={{ flex: 1, gap: 1 }}>
                 <T w={800} size={15} color={C.white}>
                   {t.title}
@@ -316,7 +321,7 @@ export function SendQuoteScreen({ navigation, route }: RootProps<'SendQuote'>) {
             onPress={submit}
           />
         </FooterBar>
-      </KeyboardAvoidingView>
+      </KeyboardView>
 
       {sent && (
         <View

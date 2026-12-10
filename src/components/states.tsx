@@ -63,20 +63,10 @@ export function FieldError({ message }: { message?: string }) {
   );
 }
 
-/** Best-effort map from a category's `icon` / slug / name to one of our stroke icons. */
+/** Category `icon` from the API (e.g. `plumbing`, `air_conditioning`) → one of our stroke icons. */
 export function categoryIcon(c?: Partial<Category> | null): IconName {
   if (!c) return 'wrench';
-  const hay = [c.icon, c.slug, c.name].filter(Boolean).join(' ').toLowerCase();
   if (c.icon && c.icon in ICONS) return c.icon as IconName;
-  const rules: [RegExp, IconName][] = [
-    [/plumb|drain|tap|water/, 'plumbing'],
-    [/electr|power|light|spark/, 'electrical'],
-    [/reno|build|handy/, 'renovation'],
-    [/carpent|wood|joiner|deck/, 'carpentry'],
-    [/paint/, 'painting'],
-    [/roof|gutter/, 'roofing'],
-    [/tile|tiling|grout/, 'tiling'],
-    [/air|hvac|cool|heat/, 'aircon'],
-  ];
-  return rules.find(([re]) => re.test(hay))?.[1] ?? 'wrench';
+  if (c.slug && c.slug in ICONS) return c.slug as IconName;
+  return 'wrench';
 }

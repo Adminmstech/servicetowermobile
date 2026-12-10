@@ -16,6 +16,7 @@ export type RootStackParamList = {
   // Signed out
   Welcome: { mode?: 'signup' | 'login' } | undefined;
   VerifyCode: { email: string; firstName?: string; lastName?: string; role?: Role; resendAfterSec?: number };
+  ResetPassword: { email: string };
   // Signed in
   Tabs: NavigatorScreenParams<TabParamList>;
   /** `errors` = field errors from a failed submit, keyed by API field path. */
@@ -29,6 +30,13 @@ export type RootStackParamList = {
   TaskerProfile: { missing?: string[] } | undefined;
   MyQuotes: undefined;
   LocationPicker: { purpose: LocationPurpose };
+  Notifications: undefined;
+  /** Open by conversation, or by quote (the chat is created on first open). */
+  ChatThread: { conversationId?: string; offerId?: string; title?: string };
+  /** A tradie's public profile: photo, rating, reviews, portfolio. */
+  TradieProfile: { userId: string; name?: string };
+  /** Customer rates the booked tradie after the job is done. */
+  RateJob: { taskId: string; name?: string };
 };
 
 export type RootProps<K extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, K>;

@@ -2,7 +2,8 @@
 export type ApiEvent =
   | { type: 'signedOut'; reason: string } // refresh token invalid/reused, account deleted
   | { type: 'suspended'; message: string }
-  | { type: 'updateRequired'; storeUrl?: string; message: string };
+  | { type: 'updateRequired'; storeUrl?: string; message: string }
+  | { type: 'roleNotAllowed'; message: string }; // e.g. quoting while in customer mode
 
 type Listener = (e: ApiEvent) => void;
 const listeners = new Set<Listener>();

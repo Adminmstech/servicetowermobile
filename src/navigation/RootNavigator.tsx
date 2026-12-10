@@ -1,5 +1,6 @@
 import React from 'react';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { navigationRef } from './navigationRef';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { C } from '../theme';
@@ -9,6 +10,11 @@ import { useApp } from '../state/AppState';
 import { BlockScreen, SplashScreen } from '../screens/SystemScreens';
 import { WelcomeScreen } from '../screens/WelcomeScreen';
 import { VerifyCodeScreen } from '../screens/VerifyCodeScreen';
+import { NotificationsScreen } from '../screens/NotificationsScreen';
+import { ChatThreadScreen } from '../screens/ChatThreadScreen';
+import { TradieProfileScreen } from '../screens/TradieProfileScreen';
+import { RateJobScreen } from '../screens/RateJobScreen';
+import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { TaskerFeedScreen } from '../screens/TaskerFeedScreen';
 import { PostTaskScreen } from '../screens/PostTaskScreen';
@@ -52,12 +58,13 @@ export function RootNavigator() {
   if (status === 'booting') return <SplashScreen />;
 
   return (
-    <NavigationContainer theme={theme}>
+    <NavigationContainer ref={navigationRef} theme={theme}>
       <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
         {status === 'signedOut' ? (
           <>
             <Stack.Screen name="Welcome" component={WelcomeScreen} />
             <Stack.Screen name="VerifyCode" component={VerifyCodeScreen} />
+            <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
           </>
         ) : (
           <>
@@ -72,6 +79,10 @@ export function RootNavigator() {
             <Stack.Screen name="TaskerProfile" component={TaskerProfileScreen} />
             <Stack.Screen name="MyQuotes" component={MyQuotesScreen} />
             <Stack.Screen name="LocationPicker" component={LocationPickerScreen} options={{ animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="Notifications" component={NotificationsScreen} />
+            <Stack.Screen name="ChatThread" component={ChatThreadScreen} />
+            <Stack.Screen name="TradieProfile" component={TradieProfileScreen} />
+            <Stack.Screen name="RateJob" component={RateJobScreen} />
           </>
         )}
       </Stack.Navigator>

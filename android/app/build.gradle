@@ -1,6 +1,11 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
+// Firebase (push). google-services.json comes from the Firebase console; without it the
+// app still builds and push stays off.
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
+}
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -79,7 +84,8 @@ android {
 
     namespace "com.trademate"
     defaultConfig {
-        applicationId "com.trademate"
+        // Must match the Android app registered in Firebase (project servicetower-a3b4f).
+        applicationId "com.mstechnologies.servicetower"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
