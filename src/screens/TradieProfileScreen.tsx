@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FlatList, Image, Pressable, View } from 'react-native';
-import { C, heroBlue } from '../theme';
+import { C } from '../theme';
 import { Icon } from '../components/Icon';
 import { Avatar, Glass, Pill, Screen, T, TopBar } from '../components/ui';
 import { ErrorState, LoadingState } from '../components/states';
@@ -71,28 +71,45 @@ function ProfileHeader({ p, reviewsTotal, onPhoto }: { p: PublicTasker; reviewsT
 
   return (
     <View style={{ gap: 12, marginBottom: 4 }}>
-      <View style={[heroBlue, { alignItems: 'center', gap: 8, paddingVertical: 20, paddingHorizontal: 18, borderRadius: 24 }]}>
-        <Avatar initials={personInitials(p)} image={p.avatar} size={84} radius={28} verified={!!p.verified?.id} />
-        <T w={800} size={20} color={C.white}>
+      <Glass radius={26} style={{ alignItems: 'center', gap: 8, paddingTop: 22, paddingBottom: 18, paddingHorizontal: 18 }}>
+        <Pressable
+          accessibilityRole="imagebutton"
+          accessibilityLabel={`${p.displayName}'s photo`}
+          disabled={!p.avatar}
+          onPress={() => p.avatar && onPhoto({ ...p.avatar, caption: p.displayName })}>
+          {p.avatar ? (
+            <View style={{ width: 156, height: 156, borderRadius: 78, padding: 4, backgroundColor: C.white, boxShadow: '0 10px 28px rgba(10,77,140,0.22)' }}>
+              <Image source={{ uri: imageUri(p.avatar, 'large') }} resizeMode="cover" style={{ width: '100%', height: '100%', borderRadius: 74 }} />
+            </View>
+          ) : (
+            <Avatar initials={personInitials(p)} size={120} />
+          )}
+          {p.verified?.id ? (
+            <View style={{ position: 'absolute', right: 6, bottom: 6, width: 34, height: 34, borderRadius: 17, backgroundColor: C.orange, borderWidth: 3, borderColor: C.white, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="check" size={16} strokeWidth={3} color={C.onOrange} />
+            </View>
+          ) : null}
+        </Pressable>
+        <T w={800} size={22} style={{ marginTop: 4 }}>
           {p.displayName}
         </T>
         {p.headline ? (
-          <T size={13} color="rgba(255,255,255,0.9)" center>
+          <T size={14} color={C.muted} center>
             {p.headline}
           </T>
         ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 999, backgroundColor: '#FFF4E6' }}>
           <Icon name="star" filled size={16} color={C.orange} />
-          <T w={800} size={16} color={C.white}>
+          <T w={800} size={16}>
             {rating ? rating.toFixed(1) : 'New'}
           </T>
           {reviewsTotal ? (
-            <T w={600} size={13} color="rgba(255,255,255,0.85)">
-              {reviewsTotal} review{reviewsTotal === 1 ? '' : 's'}
+            <T w={600} size={13} color={C.muted}>
+              · {reviewsTotal} review{reviewsTotal === 1 ? '' : 's'}
             </T>
           ) : null}
         </View>
-      </View>
+      </Glass>
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Stat value={p.stats?.completedTasks != null ? String(p.stats.completedTasks) : '—'} label="Jobs done" />

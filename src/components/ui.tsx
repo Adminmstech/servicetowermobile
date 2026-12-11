@@ -494,21 +494,24 @@ export function Avatar({
 }) {
   const badge = Math.round(size * 0.38);
   const uri = imageUri(image, size > 64 ? 'large' : 'small');
+  const outer = radius ?? size / 2;
+  const inner = Math.max(0, outer - (ring ? 2 : 0));
   return (
     <View
       style={[
         {
           width: size,
           height: size,
-          borderRadius: radius ?? size / 2,
-          backgroundColor: bg,
+          borderRadius: outer,
+          // With a photo, no coloured tile shows around it.
+          backgroundColor: uri ? C.white : bg,
           alignItems: 'center',
           justifyContent: 'center',
         },
         ring && { borderWidth: 2, borderColor: C.white, boxShadow: `0 0 0 1px ${C.border}, 0 6px 14px rgba(10,77,140,0.18)` },
       ]}>
       {uri ? (
-        <Image source={{ uri }} accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%', borderRadius: radius ?? size / 2 }} />
+        <Image source={{ uri }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%', borderRadius: inner }} />
       ) : (
         <T w={800} size={Math.round(size * 0.33)} color={color}>
           {initials}

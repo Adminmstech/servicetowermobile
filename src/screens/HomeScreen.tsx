@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { C, F, glass, selectedBlue } from '../theme';
 import { Icon, IconName } from '../components/Icon';
 import { Avatar, Glass, IconTile, Pill, PressCard, Screen, SectionHeader, T } from '../components/ui';
@@ -14,6 +14,7 @@ import { useApp } from '../state/AppState';
 import { BellButton } from '../components/BellButton';
 import { TabProps } from '../navigation/types';
 import { TAB_BAR_SPACE } from '../navigation/TabBar';
+import { imageUri } from '../utils/image';
 
 const HOW: { icon: IconName; title: string; sub: string }[] = [
   { icon: 'plus', title: 'Post', sub: 'Describe the job – free' },
@@ -307,36 +308,46 @@ function TopTradies({ lat, lng }: { lat?: number; lng?: number }) {
         {list.map((t, i) => (
           <PressCard
             key={t.userId ?? i}
-            radius={20}
+            radius={22}
             label={`${t.displayName}, view profile`}
             onPress={t.userId ? () => navigationRef.navigate('TradieProfile', { userId: t.userId, name: t.displayName }) : undefined}
-            style={{ width: 168, gap: 10, padding: 14 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Avatar initials={personInitials(t)} image={t.avatar} size={40} radius={14} verified={!!t.badges?.length} />
-              <View style={{ flex: 1 }}>
-                <T w={800} size={13} numberOfLines={1}>
-                  {t.displayName}
+            style={{ width: 176, overflow: 'hidden' }}>
+            {/* Photo across the top of the card; initials on a soft tile when there's none. */}
+            <View style={{ height: 150, backgroundColor: C.blueSoft, alignItems: 'center', justifyContent: 'center' }}>
+              {imageUri(t.avatar, 'large') ? (
+                <Image source={{ uri: imageUri(t.avatar, 'large') }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%' }} />
+              ) : (
+                <T w={800} size={40} color={C.blue}>
+                  {personInitials(t)}
                 </T>
-                {t.headline ? (
-                  <T w={600} size={11} color={C.muted} numberOfLines={1}>
-                    {t.headline}
+              )}
+              {t.stats?.ratingAvg ? (
+                <View style={{ position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.95)' }}>
+                  <Icon name="star" filled size={12} color={C.orange} />
+                  <T w={800} size={12}>
+                    {t.stats.ratingAvg.toFixed(1)}
                   </T>
-                ) : null}
-              </View>
+                  {t.stats.ratingCount ? (
+                    <T w={600} size={11} color={C.muted}>
+                      ({t.stats.ratingCount})
+                    </T>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Icon name="star" filled size={13} color={C.orange} />
-                <T w={800} size={12}>
-                  {t.stats?.ratingAvg != null ? t.stats.ratingAvg.toFixed(1) : 'New'}
+            <View style={{ gap: 4, padding: 12 }}>
+              <T w={800} size={14} numberOfLines={1}>
+                {t.displayName}
+              </T>
+              {t.headline ? (
+                <T w={600} size={11} color={C.muted} numberOfLines={2}>
+                  {t.headline}
                 </T>
-                {t.stats?.ratingCount ? (
-                  <T w={600} size={11} color={C.muted}>
-                    ({t.stats.ratingCount})
-                  </T>
-                ) : null}
+              ) : null}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                {!t.stats?.ratingAvg ? <Pill label="New" bg="#FFF4E6" color={C.orangeDeep} size={10} w={700} /> : null}
+                {t.yearsExperience ? <Pill label={`${t.yearsExperience} yrs`} bg={C.blueSoft} color={C.blue} size={10} w={700} /> : null}
               </View>
-              {t.yearsExperience ? <Pill label={`${t.yearsExperience} yrs`} bg={C.blueSoft} color={C.blue} size={10} w={700} /> : null}
             </View>
           </PressCard>
         ))}
