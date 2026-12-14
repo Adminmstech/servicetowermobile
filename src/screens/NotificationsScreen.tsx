@@ -17,10 +17,12 @@ function iconFor(type: string): IconName {
   if (type.startsWith('offer_accepted')) return 'check';
   if (type.startsWith('offer')) return 'send';
   if (type === 'task_completion_requested' || type === 'task_completed') return 'check';
+  if (type === 'task_posted') return 'plus';
   if (type.startsWith('task_')) return 'jobs';
+  if (type === 'job_reminder' || type === 'roster_summary') return 'clock';
+  if (type === 'tradie_on_way') return 'pin';
   if (type.startsWith('message')) return 'chat';
   if (type.startsWith('review')) return 'star';
-  if (type === 'task_posted') return 'plus';
   if (type.startsWith('verification')) return 'check';
   return 'bell';
 }

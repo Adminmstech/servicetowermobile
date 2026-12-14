@@ -15,6 +15,7 @@ import { RootProps } from '../navigation/types';
 import { useApp } from '../state/AppState';
 import { onPushReceived } from '../native/push';
 import { Stars } from './TradieProfileScreen';
+import { BookedJobTools } from '../components/BookedJobTools';
 
 export function JobDetailScreen({ navigation, route }: RootProps<'JobDetail'>) {
   const { taskId } = route.params;
@@ -301,6 +302,10 @@ export function JobDetailScreen({ navigation, route }: RootProps<'JobDetail'>) {
               </View>
             ) : null}
           </Glass>
+        ) : null}
+
+        {isBookedTasker && assigned ? (
+          <BookedJobTools taskId={taskId} customerName={t.poster?.displayName} onOpenDefaults={() => navigation.navigate('ReminderSettings')} />
         ) : null}
 
         {completionRequested ? (

@@ -138,6 +138,7 @@ export function ProfileScreen({ navigation }: TabProps<'Profile'>) {
       ? ([
           { icon: 'wrench', label: 'Tradie profile', sub: 'Skills, service area, ABN', onPress: () => navigation.navigate('TaskerProfile') },
           { icon: 'send', label: 'My quotes', onPress: () => navigation.navigate('MyQuotes') },
+          { icon: 'bell', label: 'Job reminders', sub: 'Evening before, 1 hour before, run-sheet', onPress: () => navigation.navigate('ReminderSettings') },
         ] as Row[])
       : []),
     ...(isAdmin

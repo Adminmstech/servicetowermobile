@@ -416,3 +416,53 @@ export type AdminVerificationFile = {
 };
 
 export type SupportContact = { phone: string | null; email: string | null; hours: string | null };
+
+/* ---------- Roster (tradie) ---------- */
+
+/** A booked job on the tradie's roster (GET /roster). */
+export type RosterJob = {
+  id: string;
+  title: string;
+  status: 'assigned' | 'completed';
+  /** "YYYY-MM-DD" / "HH:mm" in the job's time zone. */
+  date: string;
+  time: string;
+  dateLabel: string;
+  timeLabel: string;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  suburb: string | null;
+  price: { amountCents: number; currency: string; label: string };
+  customer: PersonSummary | null;
+  completionRequested: boolean;
+  onMyWayAt: string | null;
+};
+
+export type Roster = { from: string; to: string; jobs: RosterJob[]; unavailable: string[] };
+
+export type ReminderPrefs = {
+  eveningBefore: boolean;
+  eveningTime: string;
+  hourBefore: boolean;
+  fifteenBefore: boolean;
+  morningSummary: boolean;
+  morningTime: string;
+  calendarPrompt: boolean;
+  quietHours: boolean;
+  quietStart: string;
+  quietEnd: string;
+};
+
+export type JobReminderKey = 'evening' | 'hour' | 'fifteen';
+
+/** GET /tasks/:id/reminders (booked tradie). */
+export type JobReminders = {
+  taskId: string;
+  reminders: Record<JobReminderKey, boolean>;
+  at: Record<JobReminderKey, string>;
+  sent: JobReminderKey[];
+  calendar: { title: string; startsAt: string; endsAt: string; location: string };
+  onMyWayAt: string | null;
+  calendarPrompt: boolean;
+};

@@ -33,6 +33,10 @@ import type {
   TaskSummary,
   UploadTicket,
   User,
+  JobReminders,
+  JobReminderKey,
+  ReminderPrefs,
+  Roster,
 } from './types';
 
 export async function deviceInfo() {
@@ -180,6 +184,18 @@ export const adminApi = {
 export const taskersApi = {
   get: (userId: string) => api.get<PublicTasker>(`/taskers/${userId}`),
   reviews: (userId: string, cursor?: string | null) => api.get<Review[]>(`/taskers/${userId}/reviews`, { cursor, limit: 20 }),
+};
+
+export const rosterApi = {
+  /** Booked jobs between two dates ("YYYY-MM-DD", inclusive, at most 62 days) and days off. */
+  list: (from: string, to: string) => api.get<Roster>('/roster', { from, to }),
+  settings: () => api.get<{ reminders: ReminderPrefs }>('/roster/settings'),
+  updateSettings: (patch: Partial<ReminderPrefs>) => api.patch<{ reminders: ReminderPrefs }>('/roster/settings', patch),
+  markUnavailable: (date: string) => api.put<{ date: string; unavailable: boolean; bookedJobs: number }>(`/roster/unavailable/${date}`),
+  clearUnavailable: (date: string) => api.del<{ date: string; unavailable: boolean }>(`/roster/unavailable/${date}`),
+  jobReminders: (taskId: string) => api.get<JobReminders>(`/tasks/${taskId}/reminders`),
+  setJobReminders: (taskId: string, patch: Partial<Record<JobReminderKey, boolean>>) => api.patch<JobReminders>(`/tasks/${taskId}/reminders`, patch),
+  onMyWay: (taskId: string) => api.post<{ onMyWayAt: string; notified: boolean }>(`/tasks/${taskId}/on-my-way`),
 };
 
 export const chatApi = {

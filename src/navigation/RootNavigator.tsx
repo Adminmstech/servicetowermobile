@@ -18,6 +18,8 @@ import { HelpSupportScreen } from '../screens/HelpSupportScreen';
 import { AdminVerificationsScreen } from '../screens/AdminVerificationsScreen';
 import { AdminReviewScreen } from '../screens/AdminReviewScreen';
 import { AdminSupportScreen } from '../screens/AdminSupportScreen';
+import { RosterScreen } from '../screens/RosterScreen';
+import { ReminderSettingsScreen } from '../screens/ReminderSettingsScreen';
 import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { TaskerFeedScreen } from '../screens/TaskerFeedScreen';
@@ -49,6 +51,7 @@ function Tabs() {
     <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={renderTabBar}>
       <Tab.Screen name="Home" component={tradie ? TaskerFeedScreen : HomeScreen} />
       <Tab.Screen name="Jobs" component={MyJobsScreen} />
+      {tradie ? <Tab.Screen name="Roster" component={RosterScreen} /> : null}
       <Tab.Screen name="Chat" component={ChatScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
@@ -91,6 +94,7 @@ export function RootNavigator() {
             <Stack.Screen name="AdminVerifications" component={AdminVerificationsScreen} />
             <Stack.Screen name="AdminReview" component={AdminReviewScreen} />
             <Stack.Screen name="AdminSupport" component={AdminSupportScreen} />
+            <Stack.Screen name="ReminderSettings" component={ReminderSettingsScreen} />
           </>
         )}
       </Stack.Navigator>

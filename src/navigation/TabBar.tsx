@@ -9,7 +9,7 @@ import { T } from '../components/ui';
 import { useKeyboardVisible } from '../utils/useKeyboardVisible';
 import { useApp } from '../state/AppState';
 
-const TAB_ICONS: Record<string, IconName> = { Home: 'home', Jobs: 'jobs', Chat: 'chat', Profile: 'profile' };
+const TAB_ICONS: Record<string, IconName> = { Home: 'home', Jobs: 'jobs', Roster: 'calendar', Chat: 'chat', Profile: 'profile' };
 
 /** Floating glass tab bar with the orange "post a job" button in the middle. */
 export function TabBar({ state, navigation }: BottomTabBarProps) {
@@ -78,8 +78,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
             boxShadow: '0 12px 32px rgba(14,27,42,0.14), inset 0 1px 0 rgba(255,255,255,0.95)',
           },
         ]}>
-        {tab(0)}
-        {tab(1)}
+        {state.routes.slice(0, 2).map((_, i) => tab(i))}
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Pressable
             accessibilityRole="button"
@@ -101,8 +100,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
             <Icon name="plus" size={24} strokeWidth={2.6} color={C.onOrange} />
           </Pressable>
         </View>
-        {tab(2)}
-        {tab(3)}
+        {state.routes.slice(2).map((_, i) => tab(i + 2))}
       </View>
     </View>
   );

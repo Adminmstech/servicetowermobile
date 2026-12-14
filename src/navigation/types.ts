@@ -6,6 +6,8 @@ import type { Role } from '../api/types';
 export type TabParamList = {
   Home: undefined;
   Jobs: undefined;
+  /** Tradies only: booked jobs by week / month. */
+  Roster: undefined;
   Chat: undefined;
   Profile: undefined;
 };
@@ -45,6 +47,8 @@ export type RootStackParamList = {
   AdminReview: { userId: string; name?: string };
   /** Admin: the support phone/email shown in Help & support. */
   AdminSupport: undefined;
+  /** Tradie: default job reminders. */
+  ReminderSettings: undefined;
 };
 
 export type RootProps<K extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, K>;
