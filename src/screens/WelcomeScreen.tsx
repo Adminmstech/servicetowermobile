@@ -145,6 +145,9 @@ export function WelcomeScreen({ navigation, route }: RootProps<'Welcome'>) {
                   { id: 'tasker', label: 'I’m a tradie' },
                 ]}
               />
+              <T size={12} lh={1.4} color={C.muted} center>
+                {role === 'tasker' ? 'Tradie accounts quote for jobs and can’t post them.' : 'Customer accounts post jobs and get quotes.'} You can’t change this later.
+              </T>
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <View style={{ flex: 1 }}>
                   <Field label="First name" placeholder="Emma" value={first} onChangeText={setFirst} autoComplete="given-name" maxLength={50} />

@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState as RNAppState, Linking } from 'react-native';
-import { ApiError, errorMessage, refreshSession, session } from '../api/client';
+import { ApiError, refreshSession, session } from '../api/client';
 import { apiEvents } from '../api/events';
 import { flags, secureStore } from '../api/secureStore';
 import { askPushPermission, onPushOpened, onPushReceived, onPushTokenChange, pushAvailable, pushPermission, pushToken } from '../native/push';
@@ -196,16 +196,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         } else if (e.type === 'updateRequired') {
           setBlock({ kind: 'update', storeUrl: e.storeUrl, message: e.message });
         } else if (e.type === 'roleNotAllowed') {
-          const current = userRef.current?.activeRole;
-          if (!current) return;
-          const other: Role = current === 'poster' ? 'tasker' : 'poster';
-          Alert.alert('Switch mode?', e.message, [
-            { text: 'Not now', style: 'cancel' },
-            {
-              text: other === 'tasker' ? 'Switch to tradie mode' : 'Switch to customer mode',
-              onPress: () => switchRoleRef.current?.(other).catch(err => Alert.alert('Couldn’t switch mode', errorMessage(err))),
-            },
-          ]);
+          // Accounts are customer or tradie for good; just explain why it isn't allowed.
+          Alert.alert('Not available for this account', e.message);
         }
       }),
     [],

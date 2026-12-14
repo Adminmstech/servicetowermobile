@@ -3,10 +3,9 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-nat
 import { launchImageLibrary } from 'react-native-image-picker';
 import { C } from '../theme';
 import { Icon, IconName } from '../components/Icon';
-import { Avatar, Glass, IconTile, Pill, Screen, Segmented, T } from '../components/ui';
+import { Avatar, Glass, IconTile, Pill, Screen, T } from '../components/ui';
 import { ApiError, errorMessage } from '../api/client';
 import { authApi, ImageType, meApi, uploadImage } from '../api/services';
-import type { Role } from '../api/types';
 import { useApp } from '../state/AppState';
 import { initials } from '../utils/format';
 import { APP_VERSION } from '../api/config';
@@ -16,8 +15,8 @@ import { TAB_BAR_SPACE } from '../navigation/TabBar';
 type Row = { icon: IconName; label: string; sub?: string; onPress?: () => void; danger?: boolean };
 
 export function ProfileScreen({ navigation }: TabProps<'Profile'>) {
-  const { user, config, signOut, switchRole, setUser } = useApp();
-  const [busy, setBusy] = useState<null | 'role' | 'logout' | 'delete'>(null);
+  const { user, config, signOut, setUser } = useApp();
+  const [busy, setBusy] = useState<null | 'logout' | 'delete'>(null);
   /** null = idle; 0–1 = avatar upload progress. */
   const [avatarProgress, setAvatarProgress] = useState<number | null>(null);
   if (!user) return null;
@@ -76,19 +75,6 @@ export function ProfileScreen({ navigation }: TabProps<'Profile'>) {
 
   const role = user.activeRole;
   const name = user.displayName ?? ([user.firstName, user.lastName].filter(Boolean).join(' ') || 'Your account');
-
-  const changeRole = async (r: Role) => {
-    if (r === role || busy) return;
-    setBusy('role');
-    try {
-      await switchRole(r);
-      navigation.navigate('Home');
-    } catch (e) {
-      Alert.alert('Couldn’t switch mode', errorMessage(e));
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const logout = () =>
     Alert.alert('Log out?', undefined, [
@@ -202,25 +188,12 @@ export function ProfileScreen({ navigation }: TabProps<'Profile'>) {
               {user.email || 'No email added'}
             </T>
           </View>
-          {role === 'tasker' && <Pill label="TRADIE" bg={C.orange} color={C.onOrange} size={11} />}
+          {role === 'tasker' ? (
+            <Pill label="TRADIE" bg={C.orange} color={C.onOrange} size={11} />
+          ) : (
+            <Pill label="CUSTOMER" bg={C.blueSoft} color={C.blue} size={11} />
+          )}
         </Glass>
-
-        <View style={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <T w={800} size={14} style={{ flex: 1 }}>
-              I’m using TradeMate to…
-            </T>
-            {busy === 'role' && <ActivityIndicator size="small" color={C.blue} />}
-          </View>
-          <Segmented<Role>
-            value={role}
-            onChange={changeRole}
-            options={[
-              { id: 'poster', label: 'Get jobs done' },
-              { id: 'tasker', label: 'Find work' },
-            ]}
-          />
-        </View>
 
         <Glass radius={24} style={{ paddingVertical: 6 }}>
           {rows.map((r, i) => (
