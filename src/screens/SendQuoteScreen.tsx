@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { C, F, glass, heroBlue, selectedBlue } from '../theme';
 import { Icon } from '../components/Icon';
 import { Avatar, Button, FooterBar, Glass, Pill, Screen, T, TopBar } from '../components/ui';
@@ -104,6 +104,12 @@ export function SendQuoteScreen({ navigation, route }: RootProps<'SendQuote'>) {
       if (!(err instanceof ApiError)) return setFormError(errorMessage(err));
       const d = (err.details ?? {}) as { missing?: string[]; offerId?: string };
       switch (err.code) {
+        case 'QUOTE_LIMIT_REACHED':
+          Alert.alert('Monthly quote limit reached', err.message, [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'See plans', onPress: () => navigation.navigate('Plan') },
+          ]);
+          return;
         case 'TASKER_PROFILE_INCOMPLETE':
           navigation.navigate('TaskerProfile', { missing: Array.isArray(d.missing) ? d.missing : undefined });
           return;

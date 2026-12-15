@@ -24,6 +24,8 @@ function iconFor(type: string): IconName {
   if (type.startsWith('message')) return 'chat';
   if (type.startsWith('review')) return 'star';
   if (type.startsWith('verification')) return 'check';
+  if (type.startsWith('invoice')) return 'receipt';
+  if (type.startsWith('subscription')) return 'star';
   return 'bell';
 }
 

@@ -8,6 +8,8 @@ const circle = (cx: number, cy: number, r: number) =>
 export const ICONS = {
   wrench: 'M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.6-.6-.6-2.6z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  receipt: 'M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21V3zM9.5 8h5M9.5 12h5M9.5 16h3',
+  download: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14',
   arrowRight: 'M5 12h14M13 6l6 6-6 6',
   back: 'M15 5l-7 7 7 7',
   chevron: 'M9 6l6 6-6 6',

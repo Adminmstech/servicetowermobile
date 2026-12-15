@@ -49,6 +49,7 @@ export type RootStackParamList = {
   AdminSupport: undefined;
   /** Tradie: default job reminders. */
   ReminderSettings: undefined;
+  Plan: undefined;
 };
 
 export type RootProps<K extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, K>;

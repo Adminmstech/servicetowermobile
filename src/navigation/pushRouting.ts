@@ -24,8 +24,10 @@ export function routePush(data: PushData, attempt = 0) {
   } else if (/^offer_(received|updated|withdrawn)$/.test(type) && taskId) {
     // A customer's job got a new or changed quote.
     navigationRef.navigate('Quotes', { taskId });
-  } else if (/^(offer_accepted|offer_not_selected|task_|review_|job_reminder|tradie_on_way)/.test(type) && taskId) {
+  } else if (/^(offer_accepted|offer_not_selected|task_|review_|job_reminder|tradie_on_way|invoice_)/.test(type) && taskId) {
     navigationRef.navigate('JobDetail', { taskId });
+  } else if (/^subscription_/.test(type)) {
+    navigationRef.navigate('Plan');
   } else if (type === 'roster_summary') {
     navigationRef.navigate('Tabs', { screen: 'Roster' });
   } else if (type === 'verification_submitted') {

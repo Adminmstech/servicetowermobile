@@ -20,6 +20,7 @@ import { AdminReviewScreen } from '../screens/AdminReviewScreen';
 import { AdminSupportScreen } from '../screens/AdminSupportScreen';
 import { RosterScreen } from '../screens/RosterScreen';
 import { ReminderSettingsScreen } from '../screens/ReminderSettingsScreen';
+import { PlanScreen } from '../screens/PlanScreen';
 import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { TaskerFeedScreen } from '../screens/TaskerFeedScreen';
@@ -95,6 +96,7 @@ export function RootNavigator() {
             <Stack.Screen name="AdminReview" component={AdminReviewScreen} />
             <Stack.Screen name="AdminSupport" component={AdminSupportScreen} />
             <Stack.Screen name="ReminderSettings" component={ReminderSettingsScreen} />
+            <Stack.Screen name="Plan" component={PlanScreen} />
           </>
         )}
       </Stack.Navigator>

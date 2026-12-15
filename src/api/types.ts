@@ -466,3 +466,54 @@ export type JobReminders = {
   onMyWayAt: string | null;
   calendarPrompt: boolean;
 };
+
+// ------------------------------------------------------------------ plans & invoices
+
+export type PlanId = 'free' | 'pro' | 'business';
+
+export type PlanInfo = {
+  id: PlanId;
+  name: string;
+  priceCents: number;
+  /** "$29/month" or "Free". */
+  price: string;
+  /** null = unlimited. */
+  quotesPerMonth: number | null;
+  commissionPct: number;
+  features: string[];
+};
+
+/** GET /billing/subscription (tradies). */
+export type MySubscription = {
+  plan: PlanInfo;
+  source: 'free' | 'stripe' | 'grant';
+  status: string;
+  renewsAt: string | null;
+  endsAt: string | null;
+  cancelAtPeriodEnd: boolean;
+  paymentIssue: { graceUntil: string | null } | null;
+  quotes: { used: number; limit: number | null; resetsOn: string };
+  canManageBilling: boolean;
+  billingAvailable: boolean;
+  plans: PlanInfo[];
+};
+
+type MoneyDto = { amountCents: number; currency: string; label: string };
+
+export type InvoiceSummary = {
+  id: string;
+  number: string;
+  kind: 'tax_invoice' | 'invoice';
+  status: 'issued' | 'void';
+  issuedAt: string;
+  taskId: string;
+  jobTitle: string;
+  jobDate: string;
+  seller: { name: string; abn: string | null; gstRegistered: boolean };
+  buyer: { name: string };
+  total: MoneyDto;
+  gst: MoneyDto | null;
+  /** Tradie only: TradeMate's commission on the job. */
+  commission?: MoneyDto & { pct: number };
+  voidReason: string | null;
+};

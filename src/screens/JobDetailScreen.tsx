@@ -16,6 +16,7 @@ import { useApp } from '../state/AppState';
 import { onPushReceived } from '../native/push';
 import { Stars } from './TradieProfileScreen';
 import { BookedJobTools } from '../components/BookedJobTools';
+import { InvoiceCard } from '../components/InvoiceCard';
 
 export function JobDetailScreen({ navigation, route }: RootProps<'JobDetail'>) {
   const { taskId } = route.params;
@@ -149,12 +150,64 @@ export function JobDetailScreen({ navigation, route }: RootProps<'JobDetail'>) {
   const offers = t.offersCount ?? 0;
   const posterPhone = isBookedTasker ? t.poster?.phone : null;
   // Customers see their own full address; tradies only see the suburb until they're booked (the API enforces this).
+  // The booked tradie gets the full address (street + suburb) and can open it in maps.
+  const fullAddress = isBookedTasker ? joinAddress(t.streetAddress, t.place?.label) : '';
   const where = isPoster || isBookedTasker ? t.place?.label ?? '' : [suburbOf(t), distanceLabel(t.distanceKm)].filter(Boolean).join(' · ');
 
   // Chat: the customer ↔ booked tradie, or a quoting tradie ↔ customer (one thread per quote).
   const chatOfferId = config.features?.chat ? (booking && (isPoster || isBookedTasker) ? booking.offerId : role === 'tasker' ? t.myOffer?.id : undefined) : undefined;
   const chatWith = isPoster ? booking?.tasker?.displayName : t.poster?.displayName;
   const whenAuto = t.completion?.autoCompleteAt ? new Date(t.completion.autoCompleteAt).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) : null;
+
+  const bookingCard = booking ? (
+      <Glass radius={22} style={{ gap: 12, padding: 16 }}>
+        <T w={800} size={14}>
+          {isPoster ? 'Booked tradie' : 'Your booking'}
+        </T>
+        {isPoster && booking.tasker ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${booking.tasker.displayName}, view profile`}
+            disabled={!booking.tasker.userId}
+            onPress={() => booking.tasker?.userId && navigation.navigate('TradieProfile', { userId: booking.tasker.userId, name: booking.tasker.displayName })}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Avatar initials={personInitials(booking.tasker)} image={booking.tasker?.avatar} size={44} radius={14} verified />
+            <View style={{ flex: 1 }}>
+              <T w={800} size={15}>
+                {booking.tasker.displayName}
+              </T>
+              {booking.tasker.userId ? (
+                <T w={600} size={12} color={C.blue}>
+                  View profile & reviews
+                </T>
+              ) : null}
+            </View>
+            {booking.price?.label ? (
+              <T w={800} size={18} color={C.blue}>
+                {booking.price.label}
+              </T>
+            ) : null}
+          </Pressable>
+        ) : booking.price?.label ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <T size={14} color={C.muted}>
+              Agreed price
+            </T>
+            <T w={800} size={18} color={C.blue}>
+              {booking.price.label}
+            </T>
+          </View>
+        ) : null}
+        {booking.slot?.label ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Icon name="clock" size={16} color={C.orangeDeep} />
+            <T w={700} size={13}>
+              {booking.slot.label}
+            </T>
+          </View>
+        ) : null}
+      </Glass>
+  ) : null;
 
   const footer = isPoster && completionRequested ? (
     <>
@@ -203,10 +256,12 @@ export function JobDetailScreen({ navigation, route }: RootProps<'JobDetail'>) {
               <Pill label={t.badge.label} size={11} bg={t.badge.highlight ? C.orange : 'rgba(255,255,255,0.18)'} color={t.badge.highlight ? C.onOrange : C.white} />
             ) : null}
           </View>
-          <T size={13} color="rgba(255,255,255,0.9)">
-            {[t.category?.name, !isPoster ? t.poster?.displayName : ''].filter(Boolean).join(' · ')}
-          </T>
-          {t.budget?.label ? (
+          {!isBookedTasker ? (
+            <T size={13} color="rgba(255,255,255,0.9)">
+              {[t.category?.name, !isPoster ? t.poster?.displayName : ''].filter(Boolean).join(' · ')}
+            </T>
+          ) : null}
+          {t.budget?.label && !isBookedTasker ? (
             <T w={800} size={22} color={C.white}>
               {t.budget.label}
               <T w={600} size={12} color="rgba(255,255,255,0.8)">
@@ -216,93 +271,94 @@ export function JobDetailScreen({ navigation, route }: RootProps<'JobDetail'>) {
           ) : null}
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <InfoTile icon="calendar" label="When" value={t.schedule?.label ?? 'Flexible'} />
-          <InfoTile icon="pin" label="Where" value={where || '—'} />
-        </View>
-
-        {t.streetAddress ? (
-          <Glass radius={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 }}>
-            <Icon name="home" size={18} color={C.blue} />
-            <View style={{ flex: 1 }}>
-              <T w={600} size={11} color={C.muted}>
-                Street address{isPoster ? ' · only your booked tradie sees this' : ''}
-              </T>
-              <T w={700} size={14}>
-                {t.streetAddress}
-              </T>
+        {isBookedTasker ? (
+          <>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <InfoTile icon="calendar" label="When" value={booking?.slot?.label ?? t.schedule?.label ?? 'Flexible'} />
+              {t.poster ? (
+                <Glass radius={18} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}>
+                  <Avatar initials={personInitials(t.poster)} image={t.poster?.avatar} size={36} radius={12} />
+                  <View style={{ flex: 1 }}>
+                    <T w={600} size={11} color={C.muted}>
+                      Customer
+                    </T>
+                    <T w={800} size={14} numberOfLines={2}>
+                      {t.poster.displayName}
+                    </T>
+                  </View>
+                  {posterPhone ? <IconButton icon="phone" label={`Call ${t.poster.displayName}`} color={C.blue} onPress={() => Linking.openURL(`tel:${posterPhone}`)} /> : null}
+                </Glass>
+              ) : null}
             </View>
-          </Glass>
-        ) : role === 'tasker' ? (
-          <T size={12} color={C.muted}>
-            The street address is shared once you’re booked.
-          </T>
-        ) : null}
-
-        {isBookedTasker && t.poster ? (
-          <Glass radius={22} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
-            <Avatar initials={personInitials(t.poster)} image={t.poster?.avatar} size={44} radius={14} />
-            <View style={{ flex: 1 }}>
-              <T w={600} size={11} color={C.muted}>
-                Customer
-              </T>
-              <T w={800} size={15}>
-                {t.poster.displayName}
-              </T>
-            </View>
-            {posterPhone ? <IconButton icon="phone" label={`Call ${t.poster.displayName}`} color={C.blue} onPress={() => Linking.openURL(`tel:${posterPhone}`)} /> : null}
-          </Glass>
-        ) : null}
-
-        {booking && (isPoster || isBookedTasker) ? (
-          <Glass radius={22} style={{ gap: 12, padding: 16 }}>
-            <T w={800} size={14}>
-              {isPoster ? 'Booked tradie' : 'Your booking'}
-            </T>
-            {isPoster && booking.tasker ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${booking.tasker.displayName}, view profile`}
-                disabled={!booking.tasker.userId}
-                onPress={() => booking.tasker?.userId && navigation.navigate('TradieProfile', { userId: booking.tasker.userId, name: booking.tasker.displayName })}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Avatar initials={personInitials(booking.tasker)} image={booking.tasker?.avatar} size={44} radius={14} verified />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${fullAddress || 'Job location'}, open in maps`}
+              disabled={!fullAddress}
+              onPress={() => openInMaps(fullAddress)}>
+              <Glass radius={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}>
+                <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: C.orangeTint, borderWidth: 1, borderColor: C.orangeBorder, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="pin" size={18} color={C.orangeDeep} />
+                </View>
                 <View style={{ flex: 1 }}>
-                  <T w={800} size={15}>
-                    {booking.tasker.displayName}
+                  <T w={600} size={11} color={C.muted}>
+                    Where
                   </T>
-                  {booking.tasker.userId ? (
-                    <T w={600} size={12} color={C.blue}>
-                      View profile & reviews
+                  <T w={800} size={14}>
+                    {fullAddress || '—'}
+                  </T>
+                  {fullAddress ? (
+                    <T w={700} size={12} color={C.blue}>
+                      Open in Maps
                     </T>
                   ) : null}
                 </View>
-                {booking.price?.label ? (
-                  <T w={800} size={18} color={C.blue}>
-                    {booking.price.label}
-                  </T>
-                ) : null}
-              </Pressable>
-            ) : booking.price?.label ? (
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <T size={14} color={C.muted}>
-                  Agreed price
+                {fullAddress ? <Icon name="chevron" size={16} color={C.muted} /> : null}
+              </Glass>
+            </Pressable>
+          </>
+        ) : (
+          <>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <InfoTile icon="calendar" label="When" value={t.schedule?.label ?? 'Flexible'} />
+            <InfoTile icon="pin" label="Where" value={where || '—'} />
+          </View>
+
+          {t.streetAddress ? (
+            <Glass radius={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 }}>
+              <Icon name="home" size={18} color={C.blue} />
+              <View style={{ flex: 1 }}>
+                <T w={600} size={11} color={C.muted}>
+                  Street address{isPoster ? ' · only your booked tradie sees this' : ''}
                 </T>
-                <T w={800} size={18} color={C.blue}>
-                  {booking.price.label}
+                <T w={700} size={14}>
+                  {t.streetAddress}
                 </T>
               </View>
-            ) : null}
-            {booking.slot?.label ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Icon name="clock" size={16} color={C.orangeDeep} />
-                <T w={700} size={13}>
-                  {booking.slot.label}
+            </Glass>
+          ) : role === 'tasker' ? (
+            <T size={12} color={C.muted}>
+              The street address is shared once you’re booked.
+            </T>
+          ) : null}
+
+          {isBookedTasker && t.poster ? (
+            <Glass radius={22} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
+              <Avatar initials={personInitials(t.poster)} image={t.poster?.avatar} size={44} radius={14} />
+              <View style={{ flex: 1 }}>
+                <T w={600} size={11} color={C.muted}>
+                  Customer
+                </T>
+                <T w={800} size={15}>
+                  {t.poster.displayName}
                 </T>
               </View>
-            ) : null}
-          </Glass>
-        ) : null}
+              {posterPhone ? <IconButton icon="phone" label={`Call ${t.poster.displayName}`} color={C.blue} onPress={() => Linking.openURL(`tel:${posterPhone}`)} /> : null}
+            </Glass>
+          ) : null}
+          </>
+        )}
+
+        {booking && isPoster ? bookingCard : null}
 
         {isBookedTasker && assigned ? (
           <BookedJobTools taskId={taskId} customerName={t.poster?.displayName} onOpenDefaults={() => navigation.navigate('ReminderSettings')} />
@@ -356,6 +412,8 @@ export function JobDetailScreen({ navigation, route }: RootProps<'JobDetail'>) {
           </Glass>
         ) : null}
 
+        {status === 'completed' && (isPoster || isBookedTasker) ? <InvoiceCard taskId={taskId} refreshKey={q.refreshing} /> : null}
+
         {chatOfferId ? (
           <Button
             label={chatWith ? `Message ${chatWith}` : 'Message'}
@@ -398,6 +456,8 @@ export function JobDetailScreen({ navigation, route }: RootProps<'JobDetail'>) {
             </T>
           </Glass>
         ) : null}
+
+        {booking && isBookedTasker ? bookingCard : null}
 
         {t.photos?.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -472,6 +532,21 @@ export function JobDetailScreen({ navigation, route }: RootProps<'JobDetail'>) {
       />
       <PhotoViewer uri={viewing} onClose={() => setViewing(undefined)} />
     </Screen>
+  );
+}
+
+function joinAddress(street?: string | null, area?: string | null): string {
+  const st = street?.trim() ?? '';
+  const ar = area?.trim() ?? '';
+  if (!st) return ar;
+  if (!ar || st.toLowerCase().includes(ar.toLowerCase())) return st;
+  return `${st}, ${ar}`;
+}
+
+function openInMaps(address: string) {
+  if (!address) return;
+  Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`).catch(() =>
+    Alert.alert('Couldn’t open maps', address),
   );
 }
 

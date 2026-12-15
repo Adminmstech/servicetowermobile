@@ -37,6 +37,9 @@ import type {
   JobReminderKey,
   ReminderPrefs,
   Roster,
+  MySubscription,
+  PlanId,
+  InvoiceSummary,
 } from './types';
 
 export async function deviceInfo() {
@@ -196,6 +199,23 @@ export const rosterApi = {
   jobReminders: (taskId: string) => api.get<JobReminders>(`/tasks/${taskId}/reminders`),
   setJobReminders: (taskId: string, patch: Partial<Record<JobReminderKey, boolean>>) => api.patch<JobReminders>(`/tasks/${taskId}/reminders`, patch),
   onMyWay: (taskId: string) => api.post<{ onMyWayAt: string; notified: boolean }>(`/tasks/${taskId}/on-my-way`),
+};
+
+export const billingApi = {
+  /** My plan, quotes used this month and the plans to choose from (tradies). */
+  subscription: () => api.get<MySubscription>('/billing/subscription'),
+  /** Returns a Stripe Checkout `url` to open in the browser, or `url: null` when the plan was switched in place. */
+  choosePlan: (plan: PlanId) => api.post<{ url: string | null; subscription: MySubscription }>('/billing/subscription', { plan }),
+  /** Stripe's page to update the card, see receipts or cancel. */
+  portal: () => api.post<{ url: string }>('/billing/portal'),
+};
+
+export const invoicesApi = {
+  /** 404 (INVOICE_NOT_FOUND) until the job is completed. */
+  forTask: (taskId: string) => api.get<InvoiceSummary>(`/tasks/${taskId}/invoice`),
+  mine: (cursor?: string | null) => api.get<InvoiceSummary[]>('/invoices', { cursor, limit: 20 }),
+  /** A 5-minute link to the PDF. */
+  download: (id: string) => api.post<{ url: string; expiresAt: string; filename: string }>(`/invoices/${id}/download`),
 };
 
 export const chatApi = {
